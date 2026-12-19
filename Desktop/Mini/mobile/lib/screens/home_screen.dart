@@ -1,0 +1,634 @@
+// Language: Dart (Flutter)
+// File: mobile/lib/screens/home_screen.dart
+// Purpose: Coordinates shared state across all 4 tabs (Tasks, Schedule, Unit PDFs, AI Chat),
+//          hydrates from local cache immediately, queues offline writes, and replays
+//          queued mutations to FastAPI automatically upon reconnection.
+
+import 'dart:typed_data';
+import 'package:flutter/material.dart';
+import '../models/assignment.dart';
+import '../services/api_service.dart';
+import '../services/cache_service.dart';
+import '../services/notification_service.dart';
+import 'assignments_tab.dart';
+import 'chat_tab.dart';
+import 'pdfs_tab.dart';
+import 'schedule_tab.dart';
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final ApiService _apiService = ApiService();
+  final CacheService _cacheService = CacheService.instance;
+
+  List<Assignment> _assignments = [];
+  List<ClassSchedule> _schedules = [];
+  List<UnitPdf> _pdfs = [];
+
+  bool _isLoading = true;
+  bool _isOffline = false;
+  int _pendingQueueCount = 0;
+  DateTime? _lastSynced;
+  String? _errorMessage;
+  int _currentTabIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeAllData();
+  }
+
+  /// Step 1: Hydrate Tasks, Class Schedules, and Unit PDFs immediately from disk cache,
+  /// then flush any queued offline mutations and synchronize with FastAPI on port 8001.
+  Future<void> _initializeAllData() async {
+    final cachedResults = await Future.wait([
+      _cacheService.loadCachedAssignments(),
+      _cacheService.loadCachedSchedules(),
+      _cacheService.loadCachedUnitPdfs(),
+      _cacheService.getLastSyncedTime(),
+      _cacheService.loadPendingMutations(),
+    ]);
+
+    final cachedAssignments = cachedResults[0] as List<Assignment>;
+    final cachedSchedules = cachedResults[1] as List<ClassSchedule>;
+    final cachedPdfs = cachedResults[2] as List<UnitPdf>;
+    final lastSync = cachedResults[3] as DateTime?;
+    final pendingMutations = cachedResults[4] as List<OfflineMutation>;
+
+    final hasAnyCache = cachedAssignments.isNotEmpty ||
+        cachedSchedules.isNotEmpty ||
+        cachedPdfs.isNotEmpty;
+
+    if (hasAnyCache && mounted) {
+      setState(() {
+        _assignments = cachedAssignments;
+        _schedules = cachedSchedules;
+        _pdfs = cachedPdfs;
+        _lastSynced = lastSync;
+        _pendingQueueCount = pendingMutations.length;
+        _isLoading = false;
+      });
+    }
+
+    await _syncAllWithBackend();
+  }
+
+  /// Replay queued offline operations in FIFO order before pulling fresh state.
+  /// Returns the count of mutations successfully synced to the backend.
+  Future<int> _replayOfflineMutations() async {
+    final pending = await _cacheService.loadPendingMutations();
+    if (pending.isEmpty) return 0;
+
+    int syncedCount = 0;
+
+    for (final mutation in pending) {
+      try {
+        switch (mutation.type) {
+          case 'complete_assignment':
+            final id = mutation.payload['id'] as int;
+            await _apiService.markCompleted(id);
+            break;
+          case 'edit_assignment':
+            await _apiService.updateAssignment(
+              id: mutation.payload['id'] as int,
+              courseCode: mutation.payload['course_code'] as String,
+              title: mutation.payload['title'] as String,
+              dueDate: DateTime.parse(mutation.payload['due_date'] as String),
+              notes: (mutation.payload['notes'] ?? '') as String,
+            );
+            break;
+
+          case 'delete_assignment':
+            final id = mutation.payload['id'] as int;
+            await _apiService.deleteAssignment(id);
+            break;
+          case 'delete_schedule':
+            final id = mutation.payload['id'] as int;
+            await _apiService.deleteSchedule(id);
+            break;
+
+          case 'update_checkpoint':
+            final pdfId = mutation.payload['pdf_id'] as int;
+            final lastPage = mutation.payload['last_page'] as int;
+            final lastTopicNote =
+                (mutation.payload['last_topic_note'] ?? '') as String;
+            await _apiService.updateStudyProgress(
+              pdfId: pdfId,
+              lastPage: lastPage,
+              lastTopicNote: lastTopicNote,
+            );
+            break;
+        }
+
+        // Remove from queue once FastAPI confirms the write succeeded
+        await _cacheService.removeMutationById(mutation.id);
+        syncedCount++;
+      } catch (e) {
+        // Ignore 404 Not Found (item was already completed/deleted on server)
+        final errText = e.toString();
+        if (errText.contains('(404)')) {
+          await _cacheService.removeMutationById(mutation.id);
+          continue;
+        }
+        // Rethrow network/timeout errors so remaining mutations stay safely queued
+        rethrow;
+      }
+    }
+
+    return syncedCount;
+  }
+
+  /// Flush offline mutation queue first, then fetch fresh Assignments, Schedules, and PDFs.
+  Future<void> _syncAllWithBackend() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      // 1. Drain any pending offline checkpoints/completions before reading server state
+      final replayedCount = await _replayOfflineMutations();
+
+      // 2. Fetch authoritative state from FastAPI
+      final results = await Future.wait([
+        _apiService.fetchAssignments(),
+        _apiService.fetchSchedules(),
+        _apiService.fetchUnitPdfs(),
+      ]);
+
+      final fetchedAssignments = results[0] as List<Assignment>;
+      final fetchedSchedules = results[1] as List<ClassSchedule>;
+      final fetchedPdfs = results[2] as List<UnitPdf>;
+
+      await _cacheService.saveAllData(
+        assignments: fetchedAssignments,
+        schedules: fetchedSchedules,
+        pdfs: fetchedPdfs,
+      );
+      await NotificationService.instance
+          .syncAssignmentReminders(fetchedAssignments);
+
+      final remainingQueue = await _cacheService.loadPendingMutations();
+
+      if (!mounted) return;
+      setState(() {
+        _assignments = fetchedAssignments;
+        _schedules = fetchedSchedules;
+        _pdfs = fetchedPdfs;
+        _isOffline = false;
+        _pendingQueueCount = remainingQueue.length;
+        _lastSynced = DateTime.now();
+        _errorMessage = null;
+      });
+
+      if (replayedCount > 0 && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Back online • Synced $replayedCount offline change${replayedCount == 1 ? '' : 's'}',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      // Backend unreachable: serve cached Tasks, Class Schedules, and Unit PDFs
+      final cachedResults = await Future.wait([
+        _cacheService.loadCachedAssignments(),
+        _cacheService.loadCachedSchedules(),
+        _cacheService.loadCachedUnitPdfs(),
+        _cacheService.getLastSyncedTime(),
+        _cacheService.loadPendingMutations(),
+      ]);
+
+      final cachedAssignments = cachedResults[0] as List<Assignment>;
+      final cachedSchedules = cachedResults[1] as List<ClassSchedule>;
+      final cachedPdfs = cachedResults[2] as List<UnitPdf>;
+      final lastSync = cachedResults[3] as DateTime?;
+      final pendingMutations = cachedResults[4] as List<OfflineMutation>;
+
+      if (!mounted) return;
+      setState(() {
+        _assignments = cachedAssignments;
+        _schedules = cachedSchedules;
+        _pdfs = cachedPdfs;
+        _isOffline = true;
+        _pendingQueueCount = pendingMutations.length;
+        _lastSynced = lastSync;
+        _errorMessage = cachedAssignments.isEmpty
+            ? 'Offline and no cached data found.\n$e'
+            : null;
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
+  Future<void> _handleAddAssignment({
+    required String courseCode,
+    required String title,
+    required DateTime dueDate,
+    String notes = '',
+  }) async {
+    try {
+      await _apiService.createAssignment(
+        courseCode: courseCode,
+        title: title,
+        dueDate: dueDate,
+        notes: notes,
+      );
+      await _syncAllWithBackend();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Task / study reminder saved')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Cannot create new tasks while offline.')),
+      );
+    }
+  }
+
+  Future<void> _handleCompleteAssignment(int id) async {
+    // 1. Update local cache and UI immediately
+    await _cacheService.removeAssignmentFromCache(id);
+    setState(() {
+      _assignments = _assignments.where((item) => item.id != id).toList();
+    });
+    await NotificationService.instance.syncAssignmentReminders(_assignments);
+
+    // 2. Attempt live sync; if offline, enqueue mutation for automatic replay
+    try {
+      await _apiService.markCompleted(id);
+      await _syncAllWithBackend();
+    } catch (_) {
+      await _cacheService.enqueueMutation(
+        type: 'complete_assignment',
+        payload: {'id': id},
+      );
+      final queue = await _cacheService.loadPendingMutations();
+      if (!mounted) return;
+      setState(() {
+        _isOffline = true;
+        _pendingQueueCount = queue.length;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Marked complete locally • Will sync automatically when online'),
+        ),
+      );
+    }
+  }
+  Future<void> _handleEditAssignment({
+    required int id,
+    required String courseCode,
+    required String title,
+    required DateTime dueDate,
+    String notes = '',
+  }) async {
+    // 1. Update local state & reschedule local notification immediately
+    final updatedList = _assignments.map((item) {
+      if (item.id != id) return item;
+      return Assignment(
+        id: item.id,
+        courseCode: courseCode,
+        title: title,
+        dueDate: dueDate,
+        notes: notes,
+        isCompleted: item.isCompleted,
+      );
+    }).toList();
+
+    setState(() => _assignments = updatedList);
+    await _cacheService.saveAllData(
+      assignments: updatedList,
+      schedules: _schedules,
+      pdfs: _pdfs,
+    );
+    await NotificationService.instance.syncAssignmentReminders(updatedList);
+
+    // 2. Push to FastAPI; if offline, enqueue for automatic replay
+    try {
+      await _apiService.updateAssignment(
+        id: id,
+        courseCode: courseCode,
+        title: title,
+        dueDate: dueDate,
+        notes: notes,
+      );
+      await _syncAllWithBackend();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Task updated & reminder rescheduled')),
+      );
+    } catch (_) {
+      await _cacheService.enqueueMutation(
+        type: 'edit_assignment',
+        payload: {
+          'id': id,
+          'course_code': courseCode,
+          'title': title,
+          'due_date': dueDate.toIso8601String(),
+          'notes': notes,
+        },
+      );
+      final queue = await _cacheService.loadPendingMutations();
+      if (!mounted) return;
+      setState(() {
+        _isOffline = true;
+        _pendingQueueCount = queue.length;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Updated locally • Will sync when back online'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _handleDeleteAssignment(int id) async {
+    // 1. Remove from local cache & cancel its notification immediately
+    await _cacheService.removeAssignmentFromCache(id);
+    setState(() {
+      _assignments = _assignments.where((item) => item.id != id).toList();
+    });
+    await NotificationService.instance.syncAssignmentReminders(_assignments);
+
+    // 2. Delete on FastAPI; if offline, enqueue for automatic replay
+    try {
+      await _apiService.deleteAssignment(id);
+      await _syncAllWithBackend();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Task deleted')),
+      );
+    } catch (_) {
+      await _cacheService.enqueueMutation(
+        type: 'delete_assignment',
+        payload: {'id': id},
+      );
+      final queue = await _cacheService.loadPendingMutations();
+      if (!mounted) return;
+      setState(() {
+        _isOffline = true;
+        _pendingQueueCount = queue.length;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Deleted locally • Will sync when back online'),
+        ),
+      );
+    }
+  }
+  Future<void> _handleAddSchedule({
+    required String courseCode,
+    required String unitName,
+    required String dayOfWeek,
+    required String startTime,
+    required String endTime,
+    required String venueType,
+    String venueDetail = '',
+  }) async {
+    try {
+      await _apiService.createSchedule(
+        courseCode: courseCode,
+        unitName: unitName,
+        dayOfWeek: dayOfWeek,
+        startTime: startTime,
+        endTime: endTime,
+        venueType: venueType,
+        venueDetail: venueDetail,
+      );
+      await _syncAllWithBackend();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Cannot add classes while offline.')),
+      );
+    }
+  }
+
+  Future<void> _handleDeleteSchedule(int scheduleId) async {
+    await _cacheService.removeScheduleFromCache(scheduleId);
+    setState(() {
+      _schedules = _schedules.where((item) => item.id != scheduleId).toList();
+    });
+
+    try {
+      await _apiService.deleteSchedule(scheduleId);
+      await _syncAllWithBackend();
+    } catch (_) {
+      await _cacheService.enqueueMutation(
+        type: 'delete_schedule',
+        payload: {'id': scheduleId},
+      );
+      final queue = await _cacheService.loadPendingMutations();
+      if (!mounted) return;
+      setState(() {
+        _isOffline = true;
+        _pendingQueueCount = queue.length;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Removed locally • Will sync deletion when back online'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _handleUploadPdf({
+    required String courseCode,
+    required String unitName,
+    required String title,
+    required int totalPages,
+    required String fileName,
+    required Uint8List fileBytes,
+  }) async {
+    try {
+      await _apiService.uploadUnitPdf(
+        courseCode: courseCode,
+        unitName: unitName,
+        title: title,
+        totalPages: totalPages,
+        fileName: fileName,
+        fileBytes: fileBytes,
+      );
+      await _syncAllWithBackend();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unit PDF uploaded successfully')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Cannot upload PDFs while offline.')),
+      );
+    }
+  }
+
+  Future<void> _handleUpdateCheckpoint({
+    required int pdfId,
+    required int lastPage,
+    required String lastTopicNote,
+  }) async {
+    // 1. Save locally immediately so progress is never lost
+    await _cacheService.updateUnitPdfCheckpointInCache(
+      pdfId: pdfId,
+      lastPage: lastPage,
+      lastTopicNote: lastTopicNote,
+    );
+    final updatedCache = await _cacheService.loadCachedUnitPdfs();
+    if (mounted) {
+      setState(() => _pdfs = updatedCache);
+    }
+
+    // 2. Push to backend or enqueue in offline mutation queue
+    try {
+      await _apiService.updateStudyProgress(
+        pdfId: pdfId,
+        lastPage: lastPage,
+        lastTopicNote: lastTopicNote,
+      );
+      await _syncAllWithBackend();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Checkpoint saved & synced at Page $lastPage')),
+      );
+    } catch (_) {
+      await _cacheService.enqueueMutation(
+        type: 'update_checkpoint',
+        payload: {
+          'pdf_id': pdfId,
+          'last_page': lastPage,
+          'last_topic_note': lastTopicNote,
+        },
+      );
+      final queue = await _cacheService.loadPendingMutations();
+      if (!mounted) return;
+      setState(() {
+        _isOffline = true;
+        _pendingQueueCount = queue.length;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Checkpoint queued at Page $lastPage • Will sync automatically when online',
+          ),
+        ),
+      );
+    }
+  }
+
+  String _appBarTitle() {
+    switch (_currentTabIndex) {
+      case 0:
+        return 'Tasks & Study Reminders';
+      case 1:
+        return 'Weekly Class Timetable';
+      case 2:
+        return 'Unit PDFs & Checkpoints';
+      default:
+        return 'AI Study Assistant';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_appBarTitle()),
+        actions: [
+          if (_pendingQueueCount > 0)
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Chip(
+                label: Text(
+                  '$_pendingQueueCount queued',
+                  style: const TextStyle(fontSize: 12),
+                ),
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+          IconButton(
+            icon: Icon(_isOffline ? Icons.cloud_off : Icons.sync),
+            tooltip: _isOffline
+                ? 'Offline Mode ($_pendingQueueCount pending • Tap to Sync)'
+                : 'Sync All',
+            onPressed: _syncAllWithBackend,
+          ),
+        ],
+      ),
+      body: IndexedStack(
+        index: _currentTabIndex,
+        children: [
+          AssignmentsTab(
+            assignments: _assignments,
+            isLoading: _isLoading,
+            isOffline: _isOffline,
+            lastSynced: _lastSynced,
+            errorMessage: _errorMessage,
+            onRefresh: _syncAllWithBackend,
+            onComplete: _handleCompleteAssignment,
+            onAdd: _handleAddAssignment,
+            onEdit: _handleEditAssignment,
+            onDelete: _handleDeleteAssignment,
+          ),
+          ScheduleTab(
+            schedules: _schedules,
+            isLoading: _isLoading,
+            onRefresh: _syncAllWithBackend,
+            onAddSchedule: _handleAddSchedule,
+            onDeleteSchedule: _handleDeleteSchedule,
+          ),
+          PdfsTab(
+            pdfs: _pdfs,
+            isLoading: _isLoading,
+            onRefresh: _syncAllWithBackend,
+            onUploadPdf: _handleUploadPdf,
+            onUpdateCheckpoint: _handleUpdateCheckpoint,
+            onCreateStudyReminder: _handleAddAssignment,
+          ),
+          ChatTab(
+            apiService: _apiService,
+            onDatabaseMutated: _syncAllWithBackend,
+          ),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _currentTabIndex,
+        onDestinationSelected: (index) {
+          setState(() => _currentTabIndex = index);
+        },
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.assignment_outlined),
+            selectedIcon: Icon(Icons.assignment),
+            label: 'Tasks',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.calendar_month_outlined),
+            selectedIcon: Icon(Icons.calendar_month),
+            label: 'Schedule',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.menu_book_outlined),
+            selectedIcon: Icon(Icons.menu_book),
+            label: 'Unit PDFs',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.smart_toy_outlined),
+            selectedIcon: Icon(Icons.smart_toy),
+            label: 'AI Chat',
+          ),
+        ],
+      ),
+    );
+  }
+}

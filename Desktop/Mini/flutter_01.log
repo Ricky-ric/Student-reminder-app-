@@ -1,0 +1,113 @@
+Flutter crash report.
+Please report a bug at https://github.com/flutter/flutter/issues.
+
+## command
+
+flutter create mobile
+
+## exception
+
+PathExistsException: PathExistsException: Creation failed, path = 'C:\Users\ricky\Desktop\Mini\mobile\android' (OS Error: Cannot create a file when that file already exists, errno = 183)
+
+```
+#0      _Directory.createSync (dart:io/directory_impl.dart:136:7)
+#1      _Directory.createSync (dart:io/directory_impl.dart:131:16)
+#2      _File.createSync (dart:io/file_impl.dart:337:14)
+#3      ForwardingFile.createSync (package:file/src/forwarding/forwarding_file.dart:26:16)
+#4      ErrorHandlingFile.createSync.<anonymous closure> (package:flutter_tools/src/base/error_handling_io.dart:311:22)
+#5      _runSync (package:flutter_tools/src/base/error_handling_io.dart:1116:16)
+#6      ErrorHandlingFile.createSync (package:flutter_tools/src/base/error_handling_io.dart:310:5)
+#7      ErrorHandlingFile.createSync.<anonymous closure> (package:flutter_tools/src/base/error_handling_io.dart:311:22)
+#8      _runSync (package:flutter_tools/src/base/error_handling_io.dart:1116:16)
+#9      ErrorHandlingFile.createSync (package:flutter_tools/src/base/error_handling_io.dart:310:5)
+#10     Template.render.<anonymous closure> (package:flutter_tools/src/template.dart:370:28)
+#11     _LinkedHashMapMixin.forEach (dart:_compact_hash:729:13)
+#12     Template.render (package:flutter_tools/src/template.dart:330:24)
+#13     CreateBase.renderMerged (package:flutter_tools/src/commands/create_base.dart:498:21)
+<asynchronous suspension>
+#14     CreateBase.generateApp (package:flutter_tools/src/commands/create_base.dart:521:23)
+<asynchronous suspension>
+#15     CreateCommand.runCommand (package:flutter_tools/src/commands/create.dart:647:31)
+<asynchronous suspension>
+#16     FlutterCommand.run.<anonymous closure> (package:flutter_tools/src/runner/flutter_command.dart:1268:27)
+<asynchronous suspension>
+#17     AppContext.run.<anonymous closure> (package:flutter_tools/src/base/context.dart:154:19)
+<asynchronous suspension>
+#18     CommandRunner.runCommand (package:args/command_runner.dart:212:13)
+<asynchronous suspension>
+#19     FlutterCommandRunner.runCommand.<anonymous closure> (package:flutter_tools/src/runner/flutter_command_runner.dart:651:9)
+<asynchronous suspension>
+#20     AppContext.run.<anonymous closure> (package:flutter_tools/src/base/context.dart:154:19)
+<asynchronous suspension>
+#21     FlutterCommandRunner.runCommand (package:flutter_tools/src/runner/flutter_command_runner.dart:585:5)
+<asynchronous suspension>
+#22     FlutterCommandRunner.run (package:flutter_tools/src/runner/flutter_command_runner.dart:355:5)
+<asynchronous suspension>
+#23     run.<anonymous closure>.<anonymous closure>.<anonymous closure> (package:flutter_tools/runner.dart:167:15)
+<asynchronous suspension>
+#24     AppContext.run.<anonymous closure> (package:flutter_tools/src/base/context.dart:154:19)
+<asynchronous suspension>
+#25     AppContext.run.<anonymous closure> (package:flutter_tools/src/base/context.dart:154:19)
+<asynchronous suspension>
+#26     main (package:flutter_tools/executable.dart:115:3)
+<asynchronous suspension>
+```
+
+## flutter doctor
+
+```
+[32m[✓][39m Flutter (Channel stable, 3.50.2, on Microsoft Windows [Version
+    10.0.19045.6466], locale en-US) [1,099ms]
+    [32m•[39m Flutter version 3.50.2 on channel stable at C:\src\flutter
+    [32m•[39m Upstream repository https://github.com/flutter/flutter.git
+    [32m•[39m Framework revision 7ba05ddf9b (5 days ago), 2026-12-04
+      15:16:04 -0800
+    [32m•[39m Engine revision 243fd89367
+    [32m•[39m Dart version 3.14.2
+    [32m•[39m DevTools version 2.61.0
+    [32m•[39m Feature flags: enable-web, enable-linux-desktop,
+      enable-macos-desktop, enable-windows-desktop, enable-android,
+      enable-ios, cli-animations, enable-native-assets,
+      enable-record-use, enable-swift-package-manager,
+      omit-legacy-version-file, enable-lldb-debugging,
+      enable-uiscene-migration
+
+[32m[✓][39m Windows Version (10 Home 64-bit, 22H2, 2009) [4.2s]
+
+[31m[✗][39m Android toolchain - develop for Android devices [69ms]
+    [31m✗[39m Unable to locate Android SDK.
+      Install Android Studio from:
+      https://developer.android.com/studio/index.html
+      On first launch it will assist you in installing the Android
+      SDK components.
+      (or visit https://flutter.dev/to/windows-android-setup for
+      detailed instructions).
+      If the Android SDK has been installed to a custom location,
+      please use
+      `flutter config --android-sdk` to update to that location.
+
+
+[32m[✓][39m Chrome - develop for the web [20ms]
+    [32m•[39m Chrome at C:\Program
+      Files\Google\Chrome\Application\chrome.exe
+
+[31m[✗][39m Visual Studio - develop Windows apps [17ms]
+    [31m✗[39m Visual Studio not installed; this is necessary to develop
+      Windows apps.
+      Download at https://visualstudio.microsoft.com/downloads/.
+      Please install the "Desktop development with C++" workload,
+      including all of its default components
+
+[32m[✓][39m Connected device (3 available) [422ms]
+    [32m•[39m Windows (desktop) • windows • windows-x64    • Microsoft
+      Windows [Version 10.0.19045.6466]
+    [32m•[39m Chrome (web)      • chrome  • web-javascript • Google Chrome
+      158.0.8127.108
+    [32m•[39m Edge (web)        • edge    • web-javascript • Microsoft Edge
+      158.0.4370.61
+
+[32m[✓][39m Network resources [1,203ms]
+    [32m•[39m All expected network resources are available.
+
+[33m![39m Doctor found issues in 2 categories.
+```
