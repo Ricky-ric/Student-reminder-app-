@@ -255,9 +255,9 @@ def add_class_schedule(
             """
             INSERT INTO class_schedules (
                 course_code, unit_name, day_of_week, start_time, end_time,
-                venue_type, venue_detail, created_at
+                venue_type, venue_detail, entry_type, created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?,?)
             """,
             (
                 clean_code,
@@ -358,7 +358,7 @@ def update_class_schedule(
             """
             UPDATE class_schedules
             SET course_code = ?, unit_name = ?, day_of_week = ?, start_time = ?,
-                end_time = ?, venue_type = ?, venue_detail = ?
+                end_time = ?, venue_type = ?, venue_detail = ?, entry_type = ?
             WHERE id = ?
             """,
             (
