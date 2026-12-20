@@ -33,6 +33,7 @@ from database import (
     mark_assignment_completed,
     update_assignment,
     update_study_progress,
+    update_class_schedule,
 )
 
 # Resolve paths relative to Backend/Main.py
@@ -216,7 +217,22 @@ def create_schedule(payload: ScheduleCreate) -> dict[str, Any]:
     )
     return {"schedule": created, "sync_required": True}
 
-
+@app.put("/schedules/{schedule_id}")
+def edit_schedule(schedule_id: int, payload: ScheduleCreate) -> dict[str, Any]:
+    result = update_class_schedule(
+        schedule_id=schedule_id,
+        course_code=payload.course_code,
+        unit_name=payload.unit_name,
+        day_of_week=payload.day_of_week,
+        start_time=payload.start_time,
+        end_time=payload.end_time,
+        venue_type=payload.venue_type,
+        venue_detail=payload.venue_detail,
+    )
+    if result["status"] == "not_found":
+        raise HTTPException(status_code=404, detail=f"Schedule {schedule_id} not found")
+    return {"result": result, "sync_required": True}
+    
 @app.delete("/schedules/{schedule_id}")
 def remove_schedule(schedule_id: int) -> dict[str, Any]:
     result = delete_class_schedule(schedule_id)

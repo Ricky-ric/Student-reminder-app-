@@ -14,6 +14,8 @@ import 'assignments_tab.dart';
 import 'chat_tab.dart';
 import 'pdfs_tab.dart';
 import 'schedule_tab.dart';
+import 'package:intl/intl.dart';
+import '../utils/study_captions.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -36,10 +38,12 @@ class _HomeScreenState extends State<HomeScreen> {
   DateTime? _lastSynced;
   String? _errorMessage;
   int _currentTabIndex = 0;
+  late final String _dailyCaption;
 
   @override
   void initState() {
     super.initState();
+    _dailyCaption = StudyCaptions.pickRandom();
     _initializeAllData();
   }
 
@@ -111,7 +115,18 @@ class _HomeScreenState extends State<HomeScreen> {
             final id = mutation.payload['id'] as int;
             await _apiService.deleteSchedule(id);
             break;
-
+          case 'edit_schedule':
+            await _apiService.updateSchedule(
+              id: mutation.payload['id'] as int,
+              courseCode: mutation.payload['course_code'] as String,
+              unitName: mutation.payload['unit_name'] as String,
+              dayOfWeek: mutation.payload['day_of_week'] as String,
+              startTime: mutation.payload['start_time'] as String,
+              endTime: mutation.payload['end_time'] as String,
+              venueType: mutation.payload['venue_type'] as String,
+              venueDetail: (mutation.payload['venue_detail'] ?? '') as String,
+            );
+            break;
           case 'update_checkpoint':
             final pdfId = mutation.payload['pdf_id'] as int;
             final lastPage = mutation.payload['last_page'] as int;
@@ -442,7 +457,80 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
   }
+Future<void> _handleEditSchedule({
+    required int id,
+    required String courseCode,
+    required String unitName,
+    required String dayOfWeek,
+    required String startTime,
+    required String endTime,
+    required String venueType,
+    String venueDetail = '',
+  }) async {
+    final updatedList = _schedules.map((item) {
+      if (item.id != id) return item;
+      return ClassSchedule(
+        id: item.id,
+        courseCode: courseCode,
+        unitName: unitName,
+        dayOfWeek: dayOfWeek,
+        startTime: startTime,
+        endTime: endTime,
+        venueType: venueType,
+        venueDetail: venueDetail,
+      );
+    }).toList();
 
+    setState(() => _schedules = updatedList);
+    await _cacheService.saveAllData(
+      assignments: _assignments,
+      schedules: updatedList,
+      pdfs: _pdfs,
+    );
+
+    try {
+      await _apiService.updateSchedule(
+        id: id,
+        courseCode: courseCode,
+        unitName: unitName,
+        dayOfWeek: dayOfWeek,
+        startTime: startTime,
+        endTime: endTime,
+        venueType: venueType,
+        venueDetail: venueDetail,
+      );
+      await _syncAllWithBackend();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Class schedule updated')),
+      );
+    } catch (_) {
+      await _cacheService.enqueueMutation(
+        type: 'edit_schedule',
+        payload: {
+          'id': id,
+          'course_code': courseCode,
+          'unit_name': unitName,
+          'day_of_week': dayOfWeek,
+          'start_time': startTime,
+          'end_time': endTime,
+          'venue_type': venueType,
+          'venue_detail': venueDetail,
+        },
+      );
+      final queue = await _cacheService.loadPendingMutations();
+      if (!mounted) return;
+      setState(() {
+        _isOffline = true;
+        _pendingQueueCount = queue.length;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Updated locally • Will sync when back online'),
+        ),
+      );
+    }
+  }
   Future<void> _handleUploadPdf({
     required String courseCode,
     required String unitName,
@@ -526,81 +614,116 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  String _appBarTitle() {
-    switch (_currentTabIndex) {
-      case 0:
-        return 'Tasks & Study Reminders';
-      case 1:
-        return 'Weekly Class Timetable';
-      case 2:
-        return 'Unit PDFs & Checkpoints';
-      default:
-        return 'AI Study Assistant';
-    }
-  }
-
-  @override
+@override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_appBarTitle()),
-        actions: [
-          if (_pendingQueueCount > 0)
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: Chip(
-                label: Text(
-                  '$_pendingQueueCount queued',
-                  style: const TextStyle(fontSize: 12),
+      body: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(16, 12, 8, 10),
+            decoration: BoxDecoration(
+              color: Theme.of(context)
+                  .colorScheme
+                  .surfaceContainerHighest
+                  .withValues(alpha: 0.45),
+              border: Border(
+                bottom: BorderSide(
+                  color: Theme.of(context).dividerColor.withValues(alpha: 0.4),
                 ),
-                visualDensity: VisualDensity.compact,
               ),
             ),
-          IconButton(
-            icon: Icon(_isOffline ? Icons.cloud_off : Icons.sync),
-            tooltip: _isOffline
-                ? 'Offline Mode ($_pendingQueueCount pending • Tap to Sync)'
-                : 'Sync All',
-            onPressed: _syncAllWithBackend,
+            child: SafeArea(
+              bottom: false,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          DateFormat('EEEE, d MMMM').format(DateTime.now()),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _dailyCaption,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontStyle: FontStyle.italic,
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_pendingQueueCount > 0)
+                    Chip(
+                      label: Text(
+                        '$_pendingQueueCount queued',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  IconButton(
+                    icon: Icon(_isOffline ? Icons.cloud_off : Icons.sync),
+                    tooltip: _isOffline
+                        ? 'Offline Mode ($_pendingQueueCount pending • Tap to Sync)'
+                        : 'Sync All',
+                    onPressed: _syncAllWithBackend,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Expanded(
+            child: IndexedStack(
+              index: _currentTabIndex,
+              children: [
+                AssignmentsTab(
+                  assignments: _assignments,
+                  isLoading: _isLoading,
+                  isOffline: _isOffline,
+                  lastSynced: _lastSynced,
+                  errorMessage: _errorMessage,
+                  onRefresh: _syncAllWithBackend,
+                  onComplete: _handleCompleteAssignment,
+                  onAdd: _handleAddAssignment,
+                  onEdit: _handleEditAssignment,
+                  onDelete: _handleDeleteAssignment,
+                ),
+                ScheduleTab(
+                  schedules: _schedules,
+                  isLoading: _isLoading,
+                  onRefresh: _syncAllWithBackend,
+                  onAddSchedule: _handleAddSchedule,
+                  onDeleteSchedule: _handleDeleteSchedule,
+                  onEditSchedule: _handleEditSchedule,
+                ),
+                PdfsTab(
+                  pdfs: _pdfs,
+                  isLoading: _isLoading,
+                  onRefresh: _syncAllWithBackend,
+                  onUploadPdf: _handleUploadPdf,
+                  onUpdateCheckpoint: _handleUpdateCheckpoint,
+                  onCreateStudyReminder: _handleAddAssignment,
+                ),
+                ChatTab(
+                  apiService: _apiService,
+                  onDatabaseMutated: _syncAllWithBackend,
+                ),
+              ],
+            ),
           ),
         ],
       ),
-      body: IndexedStack(
-        index: _currentTabIndex,
-        children: [
-          AssignmentsTab(
-            assignments: _assignments,
-            isLoading: _isLoading,
-            isOffline: _isOffline,
-            lastSynced: _lastSynced,
-            errorMessage: _errorMessage,
-            onRefresh: _syncAllWithBackend,
-            onComplete: _handleCompleteAssignment,
-            onAdd: _handleAddAssignment,
-            onEdit: _handleEditAssignment,
-            onDelete: _handleDeleteAssignment,
-          ),
-          ScheduleTab(
-            schedules: _schedules,
-            isLoading: _isLoading,
-            onRefresh: _syncAllWithBackend,
-            onAddSchedule: _handleAddSchedule,
-            onDeleteSchedule: _handleDeleteSchedule,
-          ),
-          PdfsTab(
-            pdfs: _pdfs,
-            isLoading: _isLoading,
-            onRefresh: _syncAllWithBackend,
-            onUploadPdf: _handleUploadPdf,
-            onUpdateCheckpoint: _handleUpdateCheckpoint,
-            onCreateStudyReminder: _handleAddAssignment,
-          ),
-          ChatTab(
-            apiService: _apiService,
-            onDatabaseMutated: _syncAllWithBackend,
-          ),
-        ],
-      ),
+
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentTabIndex,
         onDestinationSelected: (index) {

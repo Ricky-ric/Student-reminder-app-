@@ -326,6 +326,56 @@ def delete_class_schedule(schedule_id: int) -> dict[str, Any]:
             return {"status": "not_found", "id": schedule_id}
     return {"status": "deleted", "id": schedule_id}
 
+def update_class_schedule(
+    schedule_id: int,
+    course_code: str,
+    unit_name: str,
+    day_of_week: str,
+    start_time: str,
+    end_time: str,
+    venue_type: str,
+    venue_detail: str = "",
+) -> dict[str, Any]:
+    """Update an existing class session in the weekly timetable by its numeric ID."""
+    clean_code = course_code.strip().upper()
+    clean_day = day_of_week.strip().capitalize()
+    clean_type = venue_type.strip().capitalize()
+
+    with get_connection() as conn:
+        cursor = conn.execute(
+            """
+            UPDATE class_schedules
+            SET course_code = ?, unit_name = ?, day_of_week = ?, start_time = ?,
+                end_time = ?, venue_type = ?, venue_detail = ?
+            WHERE id = ?
+            """,
+            (
+                clean_code,
+                unit_name.strip(),
+                clean_day,
+                start_time.strip(),
+                end_time.strip(),
+                clean_type,
+                venue_detail.strip(),
+                schedule_id,
+            ),
+        )
+        conn.commit()
+        if cursor.rowcount == 0:
+            return {"status": "not_found", "id": schedule_id}
+
+    return {
+        "status": "updated",
+        "id": schedule_id,
+        "course_code": clean_code,
+        "unit_name": unit_name.strip(),
+        "day_of_week": clean_day,
+        "start_time": start_time.strip(),
+        "end_time": end_time.strip(),
+        "venue_type": clean_type,
+        "venue_detail": venue_detail.strip(),
+    }
+
 
 # ==============================================================================
 # SECTION C: UNIT PDFs & "WHERE I LEFT OFF" STUDY CHECKPOINTS

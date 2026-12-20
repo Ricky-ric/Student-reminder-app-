@@ -148,7 +148,37 @@ Future<void> updateAssignment({
       throw Exception('Failed to save class schedule (${response.statusCode})');
     }
   }
+Future<void> updateSchedule({
+    required int id,
+    required String courseCode,
+    required String unitName,
+    required String dayOfWeek,
+    required String startTime,
+    required String endTime,
+    required String venueType,
+    String venueDetail = '',
+  }) async {
+    final uri = Uri.parse('$baseUrl/schedules/$id');
+    final response = await http
+        .put(
+          uri,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'course_code': courseCode,
+            'unit_name': unitName,
+            'day_of_week': dayOfWeek,
+            'start_time': startTime,
+            'end_time': endTime,
+            'venue_type': venueType,
+            'venue_detail': venueDetail,
+          }),
+        )
+        .timeout(const Duration(seconds: 15));
 
+    if (response.statusCode != 200) {
+      throw Exception('Failed to update class schedule (${response.statusCode})');
+    }
+  }
   Future<void> deleteSchedule(int scheduleId) async {
     final uri = Uri.parse('$baseUrl/schedules/$scheduleId');
     final response = await http.delete(uri).timeout(const Duration(seconds: 15));
