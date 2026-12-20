@@ -125,6 +125,7 @@ class _HomeScreenState extends State<HomeScreen> {
               endTime: mutation.payload['end_time'] as String,
               venueType: mutation.payload['venue_type'] as String,
               venueDetail: (mutation.payload['venue_detail'] ?? '') as String,
+              entryType: (mutation.payload['entry_type'] ?? 'Class') as String,
             );
             break;
           case 'update_checkpoint':
@@ -410,6 +411,7 @@ class _HomeScreenState extends State<HomeScreen> {
     required String endTime,
     required String venueType,
     String venueDetail = '',
+    String entryType = 'Class',
   }) async {
     try {
       await _apiService.createSchedule(
@@ -420,6 +422,7 @@ class _HomeScreenState extends State<HomeScreen> {
         endTime: endTime,
         venueType: venueType,
         venueDetail: venueDetail,
+        entryType: entryType,
       );
       await _syncAllWithBackend();
     } catch (_) {
@@ -466,6 +469,7 @@ Future<void> _handleEditSchedule({
     required String endTime,
     required String venueType,
     String venueDetail = '',
+    String entryType = 'Class',
   }) async {
     final updatedList = _schedules.map((item) {
       if (item.id != id) return item;
@@ -478,6 +482,7 @@ Future<void> _handleEditSchedule({
         endTime: endTime,
         venueType: venueType,
         venueDetail: venueDetail,
+        entryType: entryType,
       );
     }).toList();
 
@@ -498,6 +503,7 @@ Future<void> _handleEditSchedule({
         endTime: endTime,
         venueType: venueType,
         venueDetail: venueDetail,
+        entryType: entryType,
       );
       await _syncAllWithBackend();
       if (!mounted) return;
@@ -516,6 +522,7 @@ Future<void> _handleEditSchedule({
           'end_time': endTime,
           'venue_type': venueType,
           'venue_detail': venueDetail,
+          'entry_type': entryType,
         },
       );
       final queue = await _cacheService.loadPendingMutations();

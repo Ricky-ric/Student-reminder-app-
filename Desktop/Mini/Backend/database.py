@@ -51,11 +51,21 @@ def init_db() -> None:
                 end_time TEXT NOT NULL,
                 venue_type TEXT NOT NULL,
                 venue_detail TEXT DEFAULT '',
+                entry_type TEXT NOT NULL DEFAULT 'Class',
                 created_at TEXT NOT NULL
             )
             """
         )
 
+        # Safe migration: add entry_type column if it doesn't exist yet
+        existing_cols = [
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(class_schedules)").fetchall()
+        ]
+        if "entry_type" not in existing_cols:
+            conn.execute(
+                "ALTER TABLE class_schedules ADD COLUMN entry_type TEXT NOT NULL DEFAULT 'Class'"
+            )
         # 3. Unit PDFs & "Where I Left Off" Study Checkpoints table
         conn.execute(
             """
@@ -163,10 +173,6 @@ def mark_assignment_completed(assignment_id: int) -> dict[str, Any]:
 
     return {"status": "completed", "id": assignment_id}
 
-def mark_assignment_completed(assignment_id: int) -> dict[str, Any]:
-    ...
-    return {"status": "completed", "id": assignment_id}
-
 
 def update_assignment(
     assignment_id: int,
@@ -225,6 +231,7 @@ def add_class_schedule(
     end_time: str,
     venue_type: str,
     venue_detail: str = "",
+    entry_type: str = "Class",
 ) -> dict[str, Any]:
     """Add a recurring weekly lecture, lab session, or online class to the timetable.
 
@@ -241,6 +248,7 @@ def add_class_schedule(
     clean_code = course_code.strip().upper()
     clean_day = day_of_week.strip().capitalize()
     clean_type = venue_type.strip().capitalize()
+    clean_entry_type = "Exam" if entry_type.strip().lower() == "exam" else "Class"
 
     with get_connection() as conn:
         cursor = conn.execute(
@@ -259,6 +267,7 @@ def add_class_schedule(
                 end_time.strip(),
                 clean_type,
                 venue_detail.strip(),
+                clean_entry_type,
                 now_iso,
             ),
         )
@@ -275,6 +284,7 @@ def add_class_schedule(
         "end_time": end_time.strip(),
         "venue_type": clean_type,
         "venue_detail": venue_detail.strip(),
+        "entry_type": clean_entry_type,
     }
 
 
@@ -335,11 +345,13 @@ def update_class_schedule(
     end_time: str,
     venue_type: str,
     venue_detail: str = "",
+    entry_type: str = "Class"
 ) -> dict[str, Any]:
     """Update an existing class session in the weekly timetable by its numeric ID."""
     clean_code = course_code.strip().upper()
     clean_day = day_of_week.strip().capitalize()
     clean_type = venue_type.strip().capitalize()
+    clean_entry_type = "Exam" if entry_type.strip().lower() == "exam" else "Class"
 
     with get_connection() as conn:
         cursor = conn.execute(
@@ -357,6 +369,7 @@ def update_class_schedule(
                 end_time.strip(),
                 clean_type,
                 venue_detail.strip(),
+                clean_entry_type,
                 schedule_id,
             ),
         )
@@ -374,6 +387,7 @@ def update_class_schedule(
         "end_time": end_time.strip(),
         "venue_type": clean_type,
         "venue_detail": venue_detail.strip(),
+        "entry_type": clean_entry_type,
     }
 
 

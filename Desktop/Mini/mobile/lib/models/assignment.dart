@@ -52,6 +52,7 @@ class ClassSchedule {
   final String endTime;
   final String venueType; // "Lab", "Physical", or "Online"
   final String venueDetail;
+  final String entryType;
 
   ClassSchedule({
     required this.id,
@@ -62,6 +63,7 @@ class ClassSchedule {
     required this.endTime,
     required this.venueType,
     required this.venueDetail,
+    this.entryType = 'Class',
   });
 
   factory ClassSchedule.fromJson(Map<String, dynamic> json) {
@@ -74,6 +76,7 @@ class ClassSchedule {
       endTime: (json['end_time'] ?? '') as String,
       venueType: (json['venue_type'] ?? 'Physical') as String,
       venueDetail: (json['venue_detail'] ?? '') as String,
+      entryType: (json['entry_type'] ?? 'Class') as String,
     );
   }
 
@@ -87,6 +90,7 @@ class ClassSchedule {
       'end_time': endTime,
       'venue_type': venueType,
       'venue_detail': venueDetail,
+      'entry_type': entryType,
     };
   }
 }

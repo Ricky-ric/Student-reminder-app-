@@ -126,6 +126,7 @@ Future<void> updateAssignment({
     required String endTime,
     required String venueType,
     String venueDetail = '',
+    String entryType = 'Class',
   }) async {
     final uri = Uri.parse('$baseUrl/schedules');
     final response = await http
@@ -140,6 +141,7 @@ Future<void> updateAssignment({
             'end_time': endTime,
             'venue_type': venueType,
             'venue_detail': venueDetail,
+            'entry_type': entryType,
           }),
         )
         .timeout(const Duration(seconds: 15));
@@ -157,6 +159,7 @@ Future<void> updateSchedule({
     required String endTime,
     required String venueType,
     String venueDetail = '',
+    String entryType = 'Class',
   }) async {
     final uri = Uri.parse('$baseUrl/schedules/$id');
     final response = await http
@@ -171,6 +174,7 @@ Future<void> updateSchedule({
             'end_time': endTime,
             'venue_type': venueType,
             'venue_detail': venueDetail,
+            'entry_type': entryType,
           }),
         )
         .timeout(const Duration(seconds: 15));

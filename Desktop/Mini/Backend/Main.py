@@ -124,7 +124,7 @@ class ScheduleCreate(BaseModel):
     end_time: str = Field(..., example="12:00")
     venue_type: str = Field(..., example="Lab")  # "Lab", "Physical", or "Online"
     venue_detail: str = Field(default="", example="ICT Lab 2")
-
+    entry_type: str = Field(default="Class", example="Class")
 
 class StudyProgressUpdate(BaseModel):
     last_page: int = Field(..., ge=1, example=42)
@@ -214,6 +214,7 @@ def create_schedule(payload: ScheduleCreate) -> dict[str, Any]:
         end_time=payload.end_time,
         venue_type=payload.venue_type,
         venue_detail=payload.venue_detail,
+        entry_type=payload.entry_type,
     )
     return {"schedule": created, "sync_required": True}
 
@@ -228,6 +229,7 @@ def edit_schedule(schedule_id: int, payload: ScheduleCreate) -> dict[str, Any]:
         end_time=payload.end_time,
         venue_type=payload.venue_type,
         venue_detail=payload.venue_detail,
+        entry_type=payload.entry_type,
     )
     if result["status"] == "not_found":
         raise HTTPException(status_code=404, detail=f"Schedule {schedule_id} not found")
