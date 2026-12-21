@@ -6,9 +6,11 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/assignment.dart';
+import '../widgets/today_summary_card.dart';
 
 class ScheduleTab extends StatefulWidget {
   final List<ClassSchedule> schedules;
+  final List<Assignment> assignments;
   final bool isLoading;
   final Future<void> Function() onRefresh;
   final Future<void> Function({
@@ -42,6 +44,7 @@ class ScheduleTab extends StatefulWidget {
     required this.onAddSchedule,
     required this.onDeleteSchedule,
     required this.onEditSchedule,
+    this.assignments = const [],
   });
 
   @override
@@ -319,6 +322,10 @@ class _ScheduleTabState extends State<ScheduleTab> {
     return Scaffold(
       body: Column(
         children: [
+          TodaySummaryCard(
+            schedules: widget.schedules,
+            assignments: widget.assignments,
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
             child: SizedBox(

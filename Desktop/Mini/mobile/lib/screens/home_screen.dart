@@ -712,6 +712,7 @@ Future<void> _handleEditSchedule({
                   onAddSchedule: _handleAddSchedule,
                   onDeleteSchedule: _handleDeleteSchedule,
                   onEditSchedule: _handleEditSchedule,
+                  assignments: _assignments,
                 ),
                 PdfsTab(
                   pdfs: _pdfs,
