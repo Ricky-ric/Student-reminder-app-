@@ -190,3 +190,96 @@ class ChatReply {
     );
   }
 }
+class Course {
+  final int id;
+  final String courseCode;
+  final String unitName;
+  final bool isDeleted;
+  final String? deletedAt;
+  final String createdAt;
+  final int contactCount;
+  final int pdfCount;
+
+  const Course({
+    required this.id,
+    required this.courseCode,
+    required this.unitName,
+    this.isDeleted = false,
+    this.deletedAt,
+    this.createdAt = '',
+    this.contactCount = 0,
+    this.pdfCount = 0,
+  });
+
+  factory Course.fromJson(Map<String, dynamic> json) {
+    return Course(
+      id: (json['id'] as num).toInt(),
+      courseCode: (json['course_code'] ?? '') as String,
+      unitName: (json['unit_name'] ?? '') as String,
+      isDeleted: json['is_deleted'] == 1 || json['is_deleted'] == true,
+      deletedAt: json['deleted_at'] as String?,
+      createdAt: (json['created_at'] ?? '') as String,
+      contactCount: ((json['contact_count'] ?? 0) as num).toInt(),
+      pdfCount: ((json['pdf_count'] ?? 0) as num).toInt(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'course_code': courseCode,
+        'unit_name': unitName,
+        'is_deleted': isDeleted ? 1 : 0,
+        'deleted_at': deletedAt,
+        'created_at': createdAt,
+        'contact_count': contactCount,
+        'pdf_count': pdfCount,
+      };
+}
+
+class CourseContact {
+  final int id;
+  final int? courseId; // null = General (Class Rep)
+  final String name;
+  final String role; // 'Lecturer' or 'Class Rep'
+  final String phone;
+  final String email;
+  final String officeHours;
+  final String createdAt;
+
+  const CourseContact({
+    required this.id,
+    this.courseId,
+    required this.name,
+    required this.role,
+    required this.phone,
+    this.email = '',
+    this.officeHours = '',
+    this.createdAt = '',
+  });
+
+  factory CourseContact.fromJson(Map<String, dynamic> json) {
+    return CourseContact(
+      id: (json['id'] as num).toInt(),
+      courseId: json['course_id'] == null
+          ? null
+          : (json['course_id'] as num).toInt(),
+      name: (json['name'] ?? '') as String,
+      role: (json['role'] ?? 'Class Rep') as String,
+      phone: (json['phone'] ?? '') as String,
+      email: (json['email'] ?? '') as String,
+      officeHours: (json['office_hours'] ?? '') as String,
+      createdAt: (json['created_at'] ?? '') as String,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'course_id': courseId,
+        'name': name,
+        'role': role,
+        'phone': phone,
+        'email': email,
+        'office_hours': officeHours,
+        'created_at': createdAt,
+      };
+}

@@ -82,6 +82,35 @@ def init_db() -> None:
             )
             """
         )
+        # --- Add these two blocks directly below unit_pdfs ---
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS courses (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                course_code TEXT NOT NULL UNIQUE,
+                unit_name TEXT NOT NULL,
+                is_deleted INTEGER DEFAULT 0,
+                deleted_at TEXT,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS contacts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                course_id INTEGER,
+                name TEXT NOT NULL,
+                role TEXT NOT NULL,
+                phone TEXT NOT NULL,
+                email TEXT DEFAULT '',
+                office_hours TEXT DEFAULT '',
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (course_id) REFERENCES courses (id)
+            )
+            """
+        )
         conn.commit()
 
 
@@ -491,3 +520,228 @@ def update_study_progress(
         "last_topic_note": last_topic_note.strip(),
         "updated_at": now_iso,
     }
+# ---------- Courses (with Trash / Restore) ----------
+
+def get_courses(include_deleted: bool = False) -> list[dict]:
+    with get_connection() as conn:
+        if include_deleted:
+            rows = conn.execute(
+                """
+                SELECT c.*,
+                       (SELECT COUNT(*) FROM contacts ct WHERE ct.course_id = c.id) AS contact_count,
+                       (SELECT COUNT(*) FROM unit_pdfs p WHERE UPPER(p.course_code) = UPPER(c.course_code)) AS pdf_count
+                FROM courses c
+                WHERE c.is_deleted = 1
+                ORDER BY c.deleted_at DESC, c.course_code ASC
+                """
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT c.*,
+                       (SELECT COUNT(*) FROM contacts ct WHERE ct.course_id = c.id) AS contact_count,
+                       (SELECT COUNT(*) FROM unit_pdfs p WHERE UPPER(p.course_code) = UPPER(c.course_code)) AS pdf_count
+                FROM courses c
+                WHERE c.is_deleted = 0
+                ORDER BY c.course_code ASC
+                """
+            ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def add_course(course_code: str, unit_name: str) -> dict:
+    clean_code = course_code.strip().upper()
+    clean_name = unit_name.strip()
+    now_iso = datetime.now().isoformat(timespec="seconds")
+    with get_connection() as conn:
+        cursor = conn.execute(
+            """
+            INSERT INTO courses (course_code, unit_name, is_deleted, deleted_at, created_at)
+            VALUES (?, ?, 0, NULL, ?)
+            """,
+            (clean_code, clean_name, now_iso),
+        )
+        new_id = cursor.lastrowid
+        row = conn.execute(
+            "SELECT * FROM courses WHERE id = ?", (new_id,)
+        ).fetchone()
+    return dict(row)
+
+
+def update_course(course_id: int, course_code: str, unit_name: str) -> dict | None:
+    clean_code = course_code.strip().upper()
+    clean_name = unit_name.strip()
+    with get_connection() as conn:
+        cursor = conn.execute(
+            """
+            UPDATE courses
+            SET course_code = ?, unit_name = ?
+            WHERE id = ?
+            """,
+            (clean_code, clean_name, course_id),
+        )
+        if cursor.rowcount == 0:
+            return None
+        row = conn.execute(
+            "SELECT * FROM courses WHERE id = ?", (course_id,)
+        ).fetchone()
+    return dict(row)
+
+
+def soft_delete_course(course_id: int) -> bool:
+    now_iso = datetime.now().isoformat(timespec="seconds")
+    with get_connection() as conn:
+        cursor = conn.execute(
+            """
+            UPDATE courses
+            SET is_deleted = 1, deleted_at = ?
+            WHERE id = ?
+            """,
+            (now_iso, course_id),
+        )
+        return cursor.rowcount > 0
+
+
+def restore_course(course_id: int) -> bool:
+    with get_connection() as conn:
+        cursor = conn.execute(
+            """
+            UPDATE courses
+            SET is_deleted = 0, deleted_at = NULL
+            WHERE id = ?
+            """,
+            (course_id,),
+        )
+        return cursor.rowcount > 0
+
+
+def permanently_delete_course(course_id: int) -> bool:
+    with get_connection() as conn:
+        # Move any attached contacts to General (course_id = NULL) before deleting
+        conn.execute(
+            "UPDATE contacts SET course_id = NULL WHERE course_id = ?",
+            (course_id,),
+        )
+        cursor = conn.execute(
+            "DELETE FROM courses WHERE id = ? AND is_deleted = 1",
+            (course_id,),
+        )
+        return cursor.rowcount > 0
+
+
+# ---------- Contacts (Unit-linked + General Class Rep) ----------
+
+def get_contacts(course_id: int | None = None, general_only: bool = False) -> list[dict]:
+    with get_connection() as conn:
+        if general_only:
+            rows = conn.execute(
+                """
+                SELECT * FROM contacts
+                WHERE course_id IS NULL
+                ORDER BY name ASC
+                """
+            ).fetchall()
+        elif course_id is not None:
+            rows = conn.execute(
+                """
+                SELECT * FROM contacts
+                WHERE course_id = ?
+                ORDER BY role ASC, name ASC
+                """,
+                (course_id,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT * FROM contacts
+                ORDER BY (course_id IS NOT NULL) ASC, role ASC, name ASC
+                """
+            ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def add_contact(
+    name: str,
+    role: str,
+    phone: str,
+    course_id: int | None = None,
+    email: str = "",
+    office_hours: str = "",
+) -> dict:
+    # General contacts (course_id=None) default to Class Rep
+    if course_id is None:
+        clean_role = "Class Rep"
+    else:
+        clean_role = role.strip() if role.strip() in ("Lecturer", "Class Rep") else "Lecturer"
+
+    now_iso = datetime.now().isoformat(timespec="seconds")
+    with get_connection() as conn:
+        cursor = conn.execute(
+            """
+            INSERT INTO contacts (
+                course_id, name, role, phone, email, office_hours, created_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                course_id,
+                name.strip(),
+                clean_role,
+                phone.strip(),
+                email.strip(),
+                office_hours.strip(),
+                now_iso,
+            ),
+        )
+        new_id = cursor.lastrowid
+        row = conn.execute(
+            "SELECT * FROM contacts WHERE id = ?", (new_id,)
+        ).fetchone()
+    return dict(row)
+
+
+def update_contact(
+    contact_id: int,
+    name: str,
+    role: str,
+    phone: str,
+    course_id: int | None = None,
+    email: str = "",
+    office_hours: str = "",
+) -> dict | None:
+    if course_id is None:
+        clean_role = "Class Rep"
+    else:
+        clean_role = role.strip() if role.strip() in ("Lecturer", "Class Rep") else "Lecturer"
+
+    with get_connection() as conn:
+        cursor = conn.execute(
+            """
+            UPDATE contacts
+            SET course_id = ?, name = ?, role = ?, phone = ?, email = ?, office_hours = ?
+            WHERE id = ?
+            """,
+            (
+                course_id,
+                name.strip(),
+                clean_role,
+                phone.strip(),
+                email.strip(),
+                office_hours.strip(),
+                contact_id,
+            ),
+        )
+        if cursor.rowcount == 0:
+            return None
+        row = conn.execute(
+            "SELECT * FROM contacts WHERE id = ?", (contact_id,)
+        ).fetchone()
+    return dict(row)
+
+
+def delete_contact(contact_id: int) -> bool:
+    with get_connection() as conn:
+        cursor = conn.execute(
+            "DELETE FROM contacts WHERE id = ?", (contact_id,)
+        )
+        return cursor.rowcount > 0

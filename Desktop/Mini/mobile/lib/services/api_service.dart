@@ -282,4 +282,166 @@ Future<void> updateSchedule({
     final Map<String, dynamic> body = jsonDecode(response.body);
     return ChatReply.fromJson(body);
   }
+// ---------- Courses & Trash API ----------
+
+  Future<List<Course>> fetchCourses({bool includeDeleted = false}) async {
+    final uri = Uri.parse('$baseUrl/courses?include_deleted=$includeDeleted');
+    final response = await http.get(uri);
+    if (response.statusCode != 200) {
+      throw Exception('Failed to load courses (${response.statusCode})');
+    }
+    final List<dynamic> data = jsonDecode(response.body);
+    return data.map((e) => Course.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<Course> addCourse({
+    required String courseCode,
+    required String unitName,
+  }) async {
+    final uri = Uri.parse('$baseUrl/courses');
+    final response = await http.post(
+      uri,
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'course_code': courseCode,
+        'unit_name': unitName,
+      }),
+    );
+    if (response.statusCode != 200 && response.statusCode != 201) {
+      throw Exception('Failed to add course (${response.statusCode}): ${response.body}');
+    }
+    return Course.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+
+  Future<Course> updateCourse({
+    required int id,
+    required String courseCode,
+    required String unitName,
+  }) async {
+    final uri = Uri.parse('$baseUrl/courses/$id');
+    final response = await http.put(
+      uri,
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'course_code': courseCode,
+        'unit_name': unitName,
+      }),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('Failed to update course (${response.statusCode}): ${response.body}');
+    }
+    return Course.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+
+  Future<void> moveCourseToTrash(int courseId) async {
+    final uri = Uri.parse('$baseUrl/courses/$courseId');
+    final response = await http.delete(uri);
+    if (response.statusCode != 200) {
+      throw Exception('Failed to move course to Trash (${response.statusCode})');
+    }
+  }
+
+  Future<void> restoreCourse(int courseId) async {
+    final uri = Uri.parse('$baseUrl/courses/$courseId/restore');
+    final response = await http.post(uri);
+    if (response.statusCode != 200) {
+      throw Exception('Failed to restore course (${response.statusCode})');
+    }
+  }
+
+  Future<void> permanentlyDeleteCourse(int courseId) async {
+    final uri = Uri.parse('$baseUrl/courses/$courseId/permanent');
+    final response = await http.delete(uri);
+    if (response.statusCode != 200) {
+      throw Exception('Failed to permanently delete course (${response.statusCode})');
+    }
+  }
+
+  // ---------- Contacts API ----------
+
+  Future<List<CourseContact>> fetchContacts({
+    int? courseId,
+    bool generalOnly = false,
+  }) async {
+    final params = <String, String>{};
+    if (generalOnly) {
+      params['general_only'] = 'true';
+    } else if (courseId != null) {
+      params['course_id'] = '$courseId';
+    }
+    final uri = Uri.parse('$baseUrl/contacts').replace(
+      queryParameters: params.isEmpty ? null : params,
+    );
+    final response = await http.get(uri);
+    if (response.statusCode != 200) {
+      throw Exception('Failed to load contacts (${response.statusCode})');
+    }
+    final List<dynamic> data = jsonDecode(response.body);
+    return data
+        .map((e) => CourseContact.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<CourseContact> addContact({
+    required String name,
+    required String role,
+    required String phone,
+    int? courseId,
+    String email = '',
+    String officeHours = '',
+  }) async {
+    final uri = Uri.parse('$baseUrl/contacts');
+    final response = await http.post(
+      uri,
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'name': name,
+        'role': role,
+        'phone': phone,
+        'course_id': courseId,
+        'email': email,
+        'office_hours': officeHours,
+      }),
+    );
+    if (response.statusCode != 200 && response.statusCode != 201) {
+      throw Exception('Failed to add contact (${response.statusCode})');
+    }
+    return CourseContact.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+
+  Future<CourseContact> updateContact({
+    required int id,
+    required String name,
+    required String role,
+    required String phone,
+    int? courseId,
+    String email = '',
+    String officeHours = '',
+  }) async {
+    final uri = Uri.parse('$baseUrl/contacts/$id');
+    final response = await http.put(
+      uri,
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'name': name,
+        'role': role,
+        'phone': phone,
+        'course_id': courseId,
+        'email': email,
+        'office_hours': officeHours,
+      }),
+    );
+    if (response.statusCode != 200) {
+      throw Exception('Failed to update contact (${response.statusCode})');
+    }
+    return CourseContact.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+
+  Future<void> deleteContact(int contactId) async {
+    final uri = Uri.parse('$baseUrl/contacts/$contactId');
+    final response = await http.delete(uri);
+    if (response.statusCode != 200) {
+      throw Exception('Failed to delete contact (${response.statusCode})');
+    }
+  }  
 }

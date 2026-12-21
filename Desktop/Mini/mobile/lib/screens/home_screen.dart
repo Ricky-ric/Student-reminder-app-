@@ -16,6 +16,7 @@ import 'pdfs_tab.dart';
 import 'schedule_tab.dart';
 import 'package:intl/intl.dart';
 import '../utils/study_captions.dart';
+import 'my_courses_tab.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -714,13 +715,8 @@ Future<void> _handleEditSchedule({
                   onEditSchedule: _handleEditSchedule,
                   assignments: _assignments,
                 ),
-                PdfsTab(
-                  pdfs: _pdfs,
-                  isLoading: _isLoading,
-                  onRefresh: _syncAllWithBackend,
-                  onUploadPdf: _handleUploadPdf,
-                  onUpdateCheckpoint: _handleUpdateCheckpoint,
-                  onCreateStudyReminder: _handleAddAssignment,
+                MyCoursesTab(
+                  apiService: _apiService,
                 ),
                 ChatTab(
                   apiService: _apiService,
@@ -751,7 +747,7 @@ Future<void> _handleEditSchedule({
           NavigationDestination(
             icon: Icon(Icons.menu_book_outlined),
             selectedIcon: Icon(Icons.menu_book),
-            label: 'Unit PDFs',
+            label: 'My Courses',
           ),
           NavigationDestination(
             icon: Icon(Icons.smart_toy_outlined),

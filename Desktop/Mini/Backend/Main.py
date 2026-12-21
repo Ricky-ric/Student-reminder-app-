@@ -35,7 +35,18 @@ from database import (
     update_study_progress,
     update_class_schedule,
 )
-
+from database import (
+    get_courses,
+    add_course,
+    update_course,
+    soft_delete_course,
+    restore_course,
+    permanently_delete_course,
+    get_contacts,
+    add_contact,
+    update_contact,
+    delete_contact,
+)
 # Resolve paths relative to Backend/Main.py
 BASE_DIR = Path(__file__).resolve().parent
 UPLOAD_DIR = BASE_DIR / "uploaded_pdfs"
@@ -139,7 +150,32 @@ class ChatResponse(BaseModel):
     reply: str
     sync_required: bool
     tools_called: list[str]
+class CourseCreate(BaseModel):
+    course_code: str
+    unit_name: str
 
+
+class CourseUpdate(BaseModel):
+    course_code: str
+    unit_name: str
+
+
+class ContactCreate(BaseModel):
+    name: str
+    role: str = "Lecturer"
+    phone: str
+    course_id: int | None = None
+    email: str = ""
+    office_hours: str = ""
+
+
+class ContactUpdate(BaseModel):
+    name: str
+    role: str = "Lecturer"
+    phone: str
+    course_id: int | None = None
+    email: str = ""
+    office_hours: str = ""
 
 # ==============================================================================
 # HEALTH & ASSIGNMENTS ENDPOINTS
@@ -400,3 +436,112 @@ def chat_with_assistant(payload: ChatRequest) -> ChatResponse:
         raise HTTPException(status_code=502, detail=f"Gemini API error: {str(api_err)}")
 
     raise HTTPException(status_code=500, detail="Exceeded maximum tool-calling iterations")
+# ---------- Courses & Trash Endpoints ----------
+
+@app.get("/courses")
+def list_courses(include_deleted: bool = False):
+    return get_courses(include_deleted=include_deleted)
+
+
+@app.post("/courses")
+def create_course(payload: CourseCreate):
+    try:
+        return add_course(
+            course_code=payload.course_code,
+            unit_name=payload.unit_name,
+        )
+    except Exception as e:
+        if "UNIQUE constraint failed" in str(e):
+            raise HTTPException(
+                status_code=409,
+                detail="A course with that code already exists.",
+            )
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.put("/courses/{course_id}")
+def edit_course(course_id: int, payload: CourseUpdate):
+    try:
+        updated = update_course(
+            course_id=course_id,
+            course_code=payload.course_code,
+            unit_name=payload.unit_name,
+        )
+        if not updated:
+            raise HTTPException(status_code=404, detail="Course not found")
+        return updated
+    except HTTPException:
+        raise
+    except Exception as e:
+        if "UNIQUE constraint failed" in str(e):
+            raise HTTPException(
+                status_code=409,
+                detail="A course with that code already exists.",
+            )
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.delete("/courses/{course_id}")
+def trash_course(course_id: int):
+    if not soft_delete_course(course_id):
+        raise HTTPException(status_code=404, detail="Course not found")
+    return {"status": "moved_to_trash", "id": course_id}
+
+
+@app.post("/courses/{course_id}/restore")
+def restore_trashed_course(course_id: int):
+    if not restore_course(course_id):
+        raise HTTPException(status_code=404, detail="Course not found")
+    return {"status": "restored", "id": course_id}
+
+
+@app.delete("/courses/{course_id}/permanent")
+def hard_delete_course(course_id: int):
+    if not permanently_delete_course(course_id):
+        raise HTTPException(
+            status_code=404,
+            detail="Course not found in Trash",
+        )
+    return {"status": "permanently_deleted", "id": course_id}
+
+
+# ---------- Contacts Endpoints ----------
+
+@app.get("/contacts")
+def list_contacts(course_id: int | None = None, general_only: bool = False):
+    return get_contacts(course_id=course_id, general_only=general_only)
+
+
+@app.post("/contacts")
+def create_contact(payload: ContactCreate):
+    return add_contact(
+        name=payload.name,
+        role=payload.role,
+        phone=payload.phone,
+        course_id=payload.course_id,
+        email=payload.email,
+        office_hours=payload.office_hours,
+    )
+
+
+@app.put("/contacts/{contact_id}")
+def edit_contact(contact_id: int, payload: ContactUpdate):
+    updated = update_contact(
+        contact_id=contact_id,
+        name=payload.name,
+        role=payload.role,
+        phone=payload.phone,
+        course_id=payload.course_id,
+        email=payload.email,
+        office_hours=payload.office_hours,
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="Contact not found")
+    return updated
+
+
+@app.delete("/contacts/{contact_id}")
+def remove_contact(contact_id: int):
+    if not delete_contact(contact_id):
+        raise HTTPException(status_code=404, detail="Contact not found")
+    return {"status": "deleted", "id": contact_id}
