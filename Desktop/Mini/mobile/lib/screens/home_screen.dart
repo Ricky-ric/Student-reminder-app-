@@ -717,6 +717,11 @@ Future<void> _handleEditSchedule({
                 ),
                 MyCoursesTab(
                   apiService: _apiService,
+                  pdfs: _pdfs,
+                  onUploadPdf: _handleUploadPdf,
+                  onUpdateCheckpoint: _handleUpdateCheckpoint,
+                  onCreateStudyReminder: _handleAddAssignment,
+                  
                 ),
                 ChatTab(
                   apiService: _apiService,

@@ -4,6 +4,7 @@
 //          (for resits/retakes), and General Class Rep contacts.
 
 import 'package:flutter/material.dart';
+import 'dart:typed_data';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/assignment.dart';
 import '../services/api_service.dart';
@@ -11,8 +12,36 @@ import 'course_detail_screen.dart';
 
 class MyCoursesTab extends StatefulWidget {
   final ApiService apiService;
+final List<UnitPdf> pdfs;
+  final Future<void> Function({
+    required String courseCode,
+    required String unitName,
+    required String title,
+    required int totalPages,
+    required String fileName,
+    required Uint8List fileBytes,
+  }) onUploadPdf;
+  final Future<void> Function({
+    required int pdfId,
+    required int lastPage,
+    required String lastTopicNote,
+  }) onUpdateCheckpoint;
+  final Future<void> Function({
+    required String courseCode,
+    required String title,
+    required DateTime dueDate,
+    String notes,
+  }) onCreateStudyReminder;
 
-  const MyCoursesTab({super.key, required this.apiService});
+  const MyCoursesTab({
+    super.key, 
+    required this.apiService,
+    required this.pdfs,
+    required this.onUploadPdf,
+    required this.onUpdateCheckpoint,
+    required this.onCreateStudyReminder
+    
+    });
 
   @override
   State<MyCoursesTab> createState() => _MyCoursesTabState();
@@ -398,6 +427,10 @@ class _MyCoursesTabState extends State<MyCoursesTab> {
                                             builder: (_) => CourseDetailScreen(
                                               course: course,
                                               apiService: widget.apiService,
+                                              pdfs: widget.pdfs,
+                                              onUploadPdf: widget.onUploadPdf,
+                                              onUpdateCheckpoint: widget.onUpdateCheckpoint,
+                                              onCreateStudyReminder: widget.onCreateStudyReminder,
                                             ),
                                           ),
                                         );

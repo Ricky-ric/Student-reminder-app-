@@ -5,21 +5,44 @@
 
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'dart:typed_data';
 import '../models/assignment.dart';
 import '../services/api_service.dart';
+import 'pdfs_tab.dart';
 
 class CourseDetailScreen extends StatefulWidget {
   final Course course;
   final ApiService apiService;
-  final Widget? materialsSection; // Optional hook for your existing PDF/checkpoint widget
+final List<UnitPdf> pdfs;
+  final Future<void> Function({
+    required String courseCode,
+    required String unitName,
+    required String title,
+    required int totalPages,
+    required String fileName,
+    required Uint8List fileBytes,
+  }) onUploadPdf;
+  final Future<void> Function({
+    required int pdfId,
+    required int lastPage,
+    required String lastTopicNote,
+  }) onUpdateCheckpoint;
+  final Future<void> Function({
+    required String courseCode,
+    required String title,
+    required DateTime dueDate,
+    String notes,
+  }) onCreateStudyReminder;
 
   const CourseDetailScreen({
     super.key,
     required this.course,
     required this.apiService,
-    this.materialsSection,
+    required this.pdfs,
+    required this.onUploadPdf,
+    required this.onUpdateCheckpoint,
+    required this.onCreateStudyReminder,
   });
-
   @override
   State<CourseDetailScreen> createState() => _CourseDetailScreenState();
 }
@@ -365,17 +388,25 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
-              widget.materialsSection ??
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Text(
-                        '${widget.course.pdfCount} PDF(s) linked to ${widget.course.courseCode}. '
-                        'Your existing Units/PDFs checkpoint list plugs straight in here.',
-                        style: TextStyle(color: Colors.grey.shade700),
-                      ),
-                    ),
-                  ),
+              SizedBox(
+                height: 420,
+                child: PdfsTab(
+                  pdfs: widget.pdfs
+                      .where(
+                        (p) =>
+                            p.courseCode.trim().toUpperCase() ==
+                            widget.course.courseCode.trim().toUpperCase(),
+                      )
+                      .toList(),
+                  isLoading: false,
+                  onRefresh: () async {
+                    await _loadContacts();
+                  },
+                  onUploadPdf: widget.onUploadPdf,
+                  onUpdateCheckpoint: widget.onUpdateCheckpoint,
+                  onCreateStudyReminder: widget.onCreateStudyReminder,
+                ),
+              ),
             ],
           ),
         ),
