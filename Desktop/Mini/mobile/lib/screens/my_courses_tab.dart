@@ -268,6 +268,7 @@ class _MyCoursesTabState extends State<MyCoursesTab> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       body: Column(
         children: [
@@ -322,9 +323,12 @@ class _MyCoursesTabState extends State<MyCoursesTab> {
                               ),
                             ],
                           ),
+                          
                           if (_generalContacts.isEmpty)
                             Card(
-                              color: Colors.grey.shade50,
+                              color: isDark
+                                  ? const Color(0xFF1C1B2E)
+                                  : Colors.grey.shade50,
                               child: const Padding(
                                 padding: EdgeInsets.all(12),
                                 child: Text(
@@ -333,21 +337,42 @@ class _MyCoursesTabState extends State<MyCoursesTab> {
                                 ),
                               ),
                             )
-                          else
+                            else
                             ..._generalContacts.map((c) {
                               final waDigits = _normalizeForWhatsApp(c.phone);
                               return Card(
-                                color: Colors.teal.shade50,
+                                color: isDark
+                                    ? const Color(0xFF102A28)
+                                    : Colors.teal.shade50,
                                 margin: const EdgeInsets.only(bottom: 6),
                                 child: ListTile(
-                                  leading: const CircleAvatar(
-                                    child: Icon(Icons.group_outlined),
+                                  leading: CircleAvatar(
+                                    backgroundColor: isDark
+                                        ? Colors.teal.shade900
+                                        : Colors.teal.shade100,
+                                    child: Icon(
+                                      Icons.group_outlined,
+                                      color: isDark
+                                          ? Colors.teal.shade100
+                                          : Colors.teal.shade900,
+                                    ),
                                   ),
                                   title: Text(
                                     c.name,
-                                    style: const TextStyle(fontWeight: FontWeight.w600),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      color:
+                                          isDark ? Colors.white : Colors.black87,
+                                    ),
                                   ),
-                                  subtitle: Text('${c.role} • ${c.phone}'),
+                                  subtitle: Text(
+                                    '${c.role} • ${c.phone}',
+                                    style: TextStyle(
+                                      color: isDark
+                                          ? Colors.white70
+                                          : Colors.grey.shade700,
+                                    ),
+                                  ),
                                   trailing: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
@@ -359,10 +384,12 @@ class _MyCoursesTabState extends State<MyCoursesTab> {
                                         ),
                                       ),
                                       IconButton(
-                                        icon: const Icon(
+                                        icon: Icon(
                                           Icons.chat,
                                           size: 20,
-                                          color: Colors.teal,
+                                          color: isDark
+                                              ? Colors.teal.shade200
+                                              : Colors.teal,
                                         ),
                                         onPressed: () => launchUrl(
                                           Uri.parse('https://wa.me/$waDigits'),
@@ -401,14 +428,22 @@ class _MyCoursesTabState extends State<MyCoursesTab> {
                               margin: const EdgeInsets.only(bottom: 8),
                               child: ListTile(
                                 leading: CircleAvatar(
-                                  backgroundColor: _isTrashView
-                                      ? Colors.grey.shade200
-                                      : Colors.indigo.shade100,
+                                  backgroundColor: isDark 
+                                   ? (_isTrashView
+                                      ? Colors.white12
+                                      : const Color(0xFF282545))
+                                    : (_isTrashView
+                                        ? Colors.grey.shade200
+                                        : Colors.indigo.shade100),
                                   child: Icon(
                                     _isTrashView
                                         ? Icons.restore_from_trash
                                         : Icons.book_outlined,
-                                    color: Colors.black87,
+                                    color: isDark
+                                        ? (_isTrashView
+                                            ? Colors.white70
+                                            : const Color(0xFFC6C0FF))
+                                            : Colors.black87,
                                   ),
                                 ),
                                 title: Text(

@@ -4,10 +4,14 @@
 import 'package:flutter/material.dart';
 import 'screens/home_screen.dart';
 import 'services/notification_service.dart';
+import 'theme/app_theme.dart';
 
 Future<void> main() async {
   // Required before calling platform channels (like flutter_local_notifications) in main()
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Load saved theme mode from shared preferences
+  await AppTheme.loadSavedThemeMode();
 
   // Initialize Android notification channel and request permission
   await NotificationService.instance.init();
@@ -18,16 +22,20 @@ Future<void> main() async {
 class CampusAssignmentApp extends StatelessWidget {
   const CampusAssignmentApp({super.key});
 
-  @override
+@override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Campus Assignment Reminder',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorSchemeSeed: Colors.indigo,
-        useMaterial3: true,
-      ),
-      home: const HomeScreen(),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: AppTheme.modeNotifier,
+      builder: (context, themeMode, _) {
+        return MaterialApp(
+          debugShowCheckedModeBanner: false,
+          title: 'Campus Assignment Reminder',
+          theme: AppTheme.light,
+          darkTheme: AppTheme.dark,
+          themeMode: themeMode,
+          home: const HomeScreen(),
+        );
+      },
     );
   }
 }

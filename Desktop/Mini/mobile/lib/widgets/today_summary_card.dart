@@ -86,25 +86,50 @@ class TodaySummaryCard extends StatelessWidget {
 
     final dueSoonCount = _countDueSoon();
     final isExam = activeOrNext?.entryType.toLowerCase() == 'exam';
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final cardColor = isDark
+        ? (isHappeningNow
+            ? const Color(0xFF102A28)
+            : (isExam ? const Color(0xFF2B2210) : const Color(0xFF1C1B2E)))
+        : (isHappeningNow
+            ? Colors.teal.shade50
+            : (isExam ? Colors.amber.shade50 : Colors.indigo.shade50));
+
+    final avatarBg = isDark
+        ? (isHappeningNow
+            ? Colors.teal.shade800
+            : (isExam ? Colors.amber.shade900 : const Color(0xFF312E59)))
+        : (isHappeningNow
+            ? Colors.teal.shade100
+            : (isExam ? Colors.amber.shade100 : Colors.indigo.shade100));
+
+    final avatarIconColor = isDark ? Colors.white : Colors.black87;
+    final titleColor = isDark ? Colors.white : Colors.black87;
+    final subtitleColor =
+        isDark ? Colors.white70 : Colors.grey.shade700;
+    final badgeTextColor = isDark
+        ? (isHappeningNow
+            ? Colors.teal.shade200
+            : (isExam ? Colors.amber.shade200 : const Color(0xFFB8B2FF)))
+        : (isHappeningNow
+            ? Colors.teal.shade800
+            : (isExam ? Colors.amber.shade900 : Colors.indigo.shade800));
 
     return Card(
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      color: isHappeningNow
-          ? Colors.teal.shade50
-          : (isExam ? Colors.amber.shade50 : Colors.indigo.shade50),
+      color: cardColor,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
           children: [
             CircleAvatar(
-              backgroundColor: isHappeningNow
-                  ? Colors.teal.shade100
-                  : (isExam ? Colors.amber.shade100 : Colors.indigo.shade100),
+              backgroundColor: avatarBg,
               child: Icon(
                 activeOrNext == null
                     ? Icons.wb_sunny_outlined
                     : (isExam ? Icons.fact_check_outlined : Icons.schedule),
-                color: Colors.black87,
+                color: avatarIconColor,
               ),
             ),
             const SizedBox(width: 12),
@@ -115,9 +140,10 @@ class TodaySummaryCard extends StatelessWidget {
                       children: [
                         Text(
                           'All clear for $todayName',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w600,
                             fontSize: 14,
+                            color: titleColor,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -127,7 +153,7 @@ class TodaySummaryCard extends StatelessWidget {
                               : 'You have finished today\'s schedule.',
                           style: TextStyle(
                             fontSize: 12,
-                            color: Colors.grey.shade700,
+                            color: subtitleColor,
                           ),
                         ),
                       ],
@@ -142,11 +168,7 @@ class TodaySummaryCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: isHappeningNow
-                                ? Colors.teal.shade800
-                                : (isExam
-                                    ? Colors.amber.shade900
-                                    : Colors.indigo.shade800),
+                            color: badgeTextColor,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -154,9 +176,10 @@ class TodaySummaryCard extends StatelessWidget {
                           '${activeOrNext.courseCode} • ${activeOrNext.unitName}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w600,
                             fontSize: 14,
+                            color: titleColor,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -167,7 +190,7 @@ class TodaySummaryCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12,
-                            color: Colors.grey.shade700,
+                            color: subtitleColor,
                           ),
                         ),
                       ],
@@ -176,12 +199,21 @@ class TodaySummaryCard extends StatelessWidget {
             if (dueSoonCount > 0) ...[
               const SizedBox(width: 8),
               Chip(
-                avatar: const Icon(Icons.assignment_late_outlined, size: 15),
+                avatar: Icon(
+                  Icons.assignment_late_outlined,
+                  size: 15,
+                  color: isDark ? Colors.red.shade200 : Colors.red.shade800,
+                ),
                 label: Text(
                   '$dueSoonCount due',
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? Colors.red.shade100 : Colors.red.shade900,
+                  ),
                 ),
-                backgroundColor: Colors.red.shade50,
+                backgroundColor:
+                    isDark ? const Color(0xFF3A161A) : Colors.red.shade50,
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
               ),

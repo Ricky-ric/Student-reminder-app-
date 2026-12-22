@@ -4,6 +4,7 @@
 //          hydrates from local cache immediately, queues offline writes, and replays
 //          queued mutations to FastAPI automatically upon reconnection.
 
+import '../theme/app_theme.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../models/assignment.dart';
@@ -17,6 +18,7 @@ import 'schedule_tab.dart';
 import 'package:intl/intl.dart';
 import '../utils/study_captions.dart';
 import 'my_courses_tab.dart';
+import '../theme/app_theme.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -621,10 +623,293 @@ Future<void> _handleEditSchedule({
       );
     }
   }
+void _showNotificationSettingsSheet() {
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Notification Settings',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Reminders automatically scale with urgency (1 day, 6 hrs, or 2 hrs before). '
+                'Items mentioning exam, CAT, midterm, or final use the high-priority Exam Alert channel.',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 16),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.notifications_active_outlined),
+                title: const Text('Enable Permissions & Exact Alarms'),
+                subtitle: const Text('Required on Android 12+ for on-time alerts'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await NotificationService.instance.requestPermissions();
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Notification permissions checked')),
+                  );
+                },
+              ),
+              const Divider(),
+              const Text(
+             'Appearance',
+             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+           ),
+           const SizedBox(height: 8),
+           ValueListenableBuilder<ThemeMode>(
+             valueListenable: AppTheme.modeNotifier,
+             builder: (context, currentMode, _) {
+               return SizedBox(
+                 width: double.infinity,
+                 child: SegmentedButton<ThemeMode>(
+                   segments: const [
+                     ButtonSegment(
+                       value: ThemeMode.system,
+                       icon: Icon(Icons.brightness_auto, size: 16),
+                       label: Text('System'),
+                     ),
+                     ButtonSegment(
+                       value: ThemeMode.light,
+                       icon: Icon(Icons.light_mode_outlined, size: 16),
+                       label: Text('Light'),
+                     ),
+                     ButtonSegment(
+                       value: ThemeMode.dark,
+                       icon: Icon(Icons.dark_mode_outlined, size: 16),
+                       label: Text('Dark'),
+                     ),
+                   ],
+                   selected: {currentMode},
+                   onSelectionChanged: (sel) {
+                     AppTheme.setThemeMode(sel.first);
+                   },
+                 ),
+               );
+             },
+           ),
+           const SizedBox(height: 16),
+           
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.assignment_outlined, size: 18),
+                      label: const Text('Test Task'),
+                      onPressed: () async {
+                        Navigator.pop(ctx);
+                        await NotificationService.instance
+                            .sendTestTaskNotification();
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton.icon(
+                      icon: const Icon(Icons.warning_amber_rounded, size: 18),
+                      label: const Text('Test Exam'),
+                      onPressed: () async {
+                        Navigator.pop(ctx);
+                        await NotificationService.instance
+                            .sendTestExamNotification();
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+Widget _buildSideDrawer(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    return Drawer(
+      backgroundColor: isDark ? const Color(0xFF12121A) : const Color(0xFFF8F9FE),
+      child: SafeArea(
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            // Account / Profile Header
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 18),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? const Color(0xFF1C1B2E)
+                    : const Color(0xFF100B38),
+              ),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 26,
+                    backgroundColor: colorScheme.primary.withValues(alpha: 0.25),
+                    child: const Icon(
+                      Icons.person_outline,
+                      size: 28,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Student Profile',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Local workspace • Beta',
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Appearance / Theme Mode
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 18, 16, 8),
+              child: Text(
+                'Appearance',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: ValueListenableBuilder<ThemeMode>(
+                valueListenable: AppTheme.modeNotifier,
+                builder: (context, currentMode, _) {
+                  return SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<ThemeMode>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(
+                          value: ThemeMode.system,
+                          icon: Icon(Icons.brightness_auto, size: 16),
+                          label: Text('Auto'),
+                        ),
+                        ButtonSegment(
+                          value: ThemeMode.light,
+                          icon: Icon(Icons.light_mode_outlined, size: 16),
+                          label: Text('Light'),
+                        ),
+                        ButtonSegment(
+                          value: ThemeMode.dark,
+                          icon: Icon(Icons.dark_mode_outlined, size: 16),
+                          label: Text('Dark'),
+                        ),
+                      ],
+                      selected: {currentMode},
+                      onSelectionChanged: (sel) {
+                        AppTheme.setThemeMode(sel.first);
+                      },
+                    ),
+                  );
+                },
+              ),
+            ),
+
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Divider(indent: 16, endIndent: 16),
+            ),
+
+            // Notification Settings
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 2, 16, 4),
+              child: Text(
+                'Notifications',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.notifications_active_outlined),
+              title: const Text('Enable Permissions'),
+              subtitle: const Text('Notifications & exact alarms'),
+              onTap: () async {
+                Navigator.pop(context);
+                await NotificationService.instance.requestPermissions();
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Notification permissions checked'),
+                  ),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.assignment_outlined),
+              title: const Text('Test Task Reminder'),
+              subtitle: const Text('Standard deadline channel'),
+              onTap: () async {
+                Navigator.pop(context);
+                await NotificationService.instance.sendTestTaskNotification();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.warning_amber_rounded),
+              title: const Text('Test Exam Alert'),
+              subtitle: const Text('High-priority exam & CAT channel'),
+              onTap: () async {
+                Navigator.pop(context);
+                await NotificationService.instance.sendTestExamNotification();
+              },
+            ),
+
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Divider(indent: 16, endIndent: 16),
+            ),
+
+            // Future-ready slot for hosted backend sync
+            ListTile(
+              leading: const Icon(Icons.cloud_outlined),
+              title: const Text('Backend Sync'),
+              subtitle: Text(
+                'Ready for multi-user hosting',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 @override
   Widget build(BuildContext context) {
     return Scaffold(
+      drawer: _buildSideDrawer(context),
+      appBar: AppBar(),
       body: Column(
         children: [
           Container(
@@ -679,6 +964,11 @@ Future<void> _handleEditSchedule({
                       ),
                       visualDensity: VisualDensity.compact,
                     ),
+                  IconButton(
+                    icon: const Icon(Icons.notifications_outlined),
+                    tooltip: 'Notification Settings & Test',
+                    onPressed: _showNotificationSettingsSheet,
+                  ),
                   IconButton(
                     icon: Icon(_isOffline ? Icons.cloud_off : Icons.sync),
                     tooltip: _isOffline
