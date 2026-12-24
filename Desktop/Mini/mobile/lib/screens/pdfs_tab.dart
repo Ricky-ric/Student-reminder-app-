@@ -1,15 +1,15 @@
 // Language: Dart (Flutter)
 // File: mobile/lib/screens/pdfs_tab.dart
-// Purpose: Tab 3 UI for uploading Unit PDFs, opening documents, bookmarking "Where I Left Off"
-//          (page number + topic), and scheduling a study reminder in one tap.
+// Purpose: Tab 3 UI for uploading Unit PDFs, opening documents locally via OpenFilex,
+//          bookmarking "Where I Left Off" (page number + topic), and scheduling
+//          a study reminder in one tap.
 
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:open_filex/open_filex.dart';
 import '../models/assignment.dart';
-import '../services/api_service.dart';
 
 class PdfsTab extends StatelessWidget {
   final List<UnitPdf> pdfs;
@@ -104,7 +104,7 @@ class PdfsTab extends StatelessWidget {
                     final result = await FilePicker.platform.pickFiles(
                       type: FileType.custom,
                       allowedExtensions: ['pdf'],
-                      withData: true, // Required so bytes are available on Chrome Web
+                      withData: true,
                     );
                     if (result != null && result.files.isNotEmpty) {
                       setDialogState(() {
@@ -273,6 +273,7 @@ class PdfsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       body: RefreshIndicator(
         onRefresh: onRefresh,
@@ -297,7 +298,7 @@ class PdfsTab extends StatelessWidget {
                     itemCount: pdfs.length,
                     itemBuilder: (context, index) {
                       final pdf = pdfs[index];
-                      final fullPdfUrl = '${ApiService.baseUrl}${pdf.fileUrl}';
+                      final localPath = pdf.fileUrl;
                       final progressFraction = (pdf.totalPages > 0)
                           ? (pdf.lastPage / pdf.totalPages).clamp(0.0, 1.0)
                           : null;
@@ -337,7 +338,9 @@ class PdfsTab extends StatelessWidget {
                               Text(
                                 pdf.unitName,
                                 style: TextStyle(
-                                  color: Colors.grey.shade700,
+                                  color: isDark
+                                      ? Colors.white70
+                                      : Colors.grey.shade700,
                                   fontSize: 13,
                                 ),
                               ),
@@ -354,13 +357,17 @@ class PdfsTab extends StatelessWidget {
                                 width: double.infinity,
                                 padding: const EdgeInsets.all(8),
                                 decoration: BoxDecoration(
-                                  color: Colors.indigo.shade50,
+                                  color: isDark
+                                      ? const Color(0xFF282545)
+                                      : Colors.indigo.shade50,
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
                                   'Left off: ${pdf.lastTopicNote}',
                                   style: TextStyle(
-                                    color: Colors.indigo.shade900,
+                                    color: isDark
+                                        ? const Color(0xFFC6C0FF)
+                                        : Colors.indigo.shade900,
                                     fontSize: 13,
                                   ),
                                 ),
@@ -370,16 +377,28 @@ class PdfsTab extends StatelessWidget {
                                 mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
                                   OutlinedButton.icon(
-                                    icon: const Icon(Icons.open_in_new, size: 18),
+                                    icon:
+                                        const Icon(Icons.open_in_new, size: 18),
                                     label: const Text('Open PDF'),
-                                    onPressed: () => launchUrl(
-                                      Uri.parse(fullPdfUrl),
-                                      mode: LaunchMode.externalApplication,
-                                    ),
+                                    onPressed: () async {
+                                      final result =
+                                          await OpenFilex.open(localPath);
+                                      if (result.type != ResultType.done &&
+                                          context.mounted) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                                'Could not open PDF: ${result.message}'),
+                                          ),
+                                        );
+                                      }
+                                    },
                                   ),
                                   const SizedBox(width: 8),
                                   FilledButton.icon(
-                                    icon: const Icon(Icons.bookmark_added, size: 18),
+                                    icon: const Icon(Icons.bookmark_added,
+                                        size: 18),
                                     label: const Text('Log Checkpoint'),
                                     onPressed: () =>
                                         _showCheckpointDialog(context, pdf),

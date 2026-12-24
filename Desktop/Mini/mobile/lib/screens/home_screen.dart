@@ -12,13 +12,10 @@ import '../services/api_service.dart';
 import '../services/cache_service.dart';
 import '../services/notification_service.dart';
 import 'assignments_tab.dart';
-import 'chat_tab.dart';
-import 'pdfs_tab.dart';
 import 'schedule_tab.dart';
 import 'package:intl/intl.dart';
 import '../utils/study_captions.dart';
 import 'my_courses_tab.dart';
-import '../theme/app_theme.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -1012,10 +1009,6 @@ Widget _buildSideDrawer(BuildContext context) {
                   onUpdateCheckpoint: _handleUpdateCheckpoint,
                   onCreateStudyReminder: _handleAddAssignment,
                   
-                ),
-                ChatTab(
-                  apiService: _apiService,
-                  onDatabaseMutated: _syncAllWithBackend,
                 ),
               ],
             ),

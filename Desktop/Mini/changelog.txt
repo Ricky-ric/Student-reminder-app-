@@ -1,0 +1,96 @@
+## [Unreleased] - 2026-12-19
+
+### Added
+- **Tasks (`assignments_tab.dart`, `home_screen.dart`):** Replaced the single checkmark button with a `PopupMenuButton` offering **Mark as done**, **Edit / Reschedule**, and **Delete** (with confirmation dialog).
+- **Schedule (`schedule_tab.dart`, `home_screen.dart`):** Added `PopupMenuButton` with **Edit / Reschedule** (pre-filled day, time, venue mode, and room/link) and **Delete** (with confirmation dialog), keeping the one-tap Join Online Class link button.
+- **Offline Queue (`home_screen.dart`):** Added `edit_assignment`, `delete_assignment`, and `edit_schedule` mutation replay cases for automatic sync on reconnection.
+- **Backend API (`Backend/database.py`, `Backend/Main.py`):** Added `PUT /assignments/{id}`, `DELETE /assignments/{id}`, and `PUT /schedules/{id}` endpoints with matching SQLite helpers.
+- **Flutter API Client (`api_service.dart`):** Added `updateAssignment`, `deleteAssignment`, and `updateSchedule`.
+
+### Fixed
+- Removed duplicate `AssignmentsTab` block inside `HomeScreen`'s `IndexedStack`.
+- Resolved `onEdit` / `onDelete` parameter mismatches and missing `isCompleted` argument in `_handleEditAssignment`.
+
+
+## [v1.2-feature2-header] - 2026-12-20
+
+### Added
+- **Daily Header & Launch Caption (`mobile/lib/utils/study_captions.dart`, `home_screen.dart`):** Added a local `StudyCaptions` utility with curated study notes and jokes, picking one random caption in `initState()` so it stays steady across tab switches and works 100% offline.
+- **Date Display (`home_screen.dart`):** Added a compact `EEEE, d MMMM` date header using `intl` wrapped in `SafeArea(bottom: false)` so it clears the Android status bar.
+
+### Changed
+- **Full-Screen Layout (`home_screen.dart`):** Removed the standard `AppBar` and `_appBarTitle()` method across all four tabs. Moved the manual sync icon (`Icons.sync` / `Icons.cloud_off`) and the queued-changes chip directly into the right side of the new date/caption header row.
+
+
+## [v1.3-feature3-exams] - 2026-12-20
+
+### Added
+- **Class vs Exam Timetable (`Backend/database.py`, `Backend/Main.py`):** Added an `entry_type` column (`'Class'` or `'Exam'`, defaulting to `'Class'`) to the `class_schedules` table with an automatic `PRAGMA table_info` / `ALTER TABLE` migration so existing lecture rows stay intact without resetting SQLite.
+- **Dual-View Switcher (`mobile/lib/screens/schedule_tab.dart`):** Converted `ScheduleTab` to a `StatefulWidget` with a top `SegmentedButton<String>` to toggle between **Classes** and **Exams**, filtering entries locally by `entryType`.
+
+### Changed
+- **Dynamic Schedule Labels (`schedule_tab.dart`):** Updated the Floating Action Button (`Add Class` vs `Add Exam`), add/edit dialog titles, venue/mode hints (`Lecture Hall` vs `Exam Hall / Room`), delete prompts, empty states, and card badges (amber `Exam • ...` chip) to adapt based on the selected view.
+- **Model, API & Offline Sync (`assignment.dart`, `api_service.dart`, `home_screen.dart`):** Added `entryType` (defaulting to `'Class'`) to `ClassSchedule`, `createSchedule`, `updateSchedule`, and offline mutation replay payloads so queued edits preserve their type.
+
+### Fixed
+- **Backend Cleanup (`Backend/database.py`):** Fixed the `init_db()` indentation around the `entry_type` migration and removed a duplicate `mark_assignment_completed` stub function.
+- **Dart Constructor Parameter (`assignment.dart`):** Removed `required` from the defaulted `this.entryType = 'Class'` parameter in `ClassSchedule`.
+
+## [v1.4-feature4-today-card] - 2026-12-21
+
+### Added
+- **Today & Next-Up Card (`mobile/lib/widgets/today_summary_card.dart`):** Added a compact summary card using pure Dart logic (zero new packages) that scans today's classes and exams against the local clock to display either the currently active session or the next upcoming one with a live countdown.
+- **48-Hour Deadline Badge (`today_summary_card.dart`):** Added a due-soon chip counting uncompleted assignments due within the next 48 hours.
+
+### Changed
+- **Schedule Tab Integration (`schedule_tab.dart`, `home_screen.dart`):** Placed `TodaySummaryCard` above the `SegmentedButton` in `ScheduleTab` and passed `_assignments` from `HomeScreen` (with a `const []` default for safe fallback).
+
+### Fixed
+- **Due Date Type Handling (`today_summary_card.dart`):** Updated `_countDueSoon()` to use `a.dueDate` directly as a `DateTime` instead of calling `DateTime.tryParse()`.
+
+
+## [v1.5-feature5-my-courses] - 2026-12-21
+
+### Added
+- **Courses & Contacts Database Schema (`Backend/database.py`):** Added `courses` table (with `is_deleted` soft-delete for Trash/Restore during resits or retakes) and `contacts` table linked via nullable `course_id` (`NULL` reserved for General Class Rep contacts).
+- **Courses & Contacts API (`Backend/Main.py`):** Added full CRUD routes for `/courses` (including `/courses/{id}/restore` and `/courses/{id}/permanent`, which moves attached contacts to General before deleting) and `/contacts`.
+- **Flutter Models & API Methods (`assignment.dart`, `api_service.dart`):** Added `Course` and `CourseContact` models alongside `ApiService` methods for active/trashed courses, restore/permanent delete, and unit-linked or general contacts.
+- **My Courses Tab & Detail Screen (`my_courses_tab.dart`, `course_detail_screen.dart`):** Added the Active/Trash switcher, General (Class Rep) contact section, add/edit/soft-delete course dialogs, and unit detail screen with one-tap Call, WhatsApp (`07...` auto-normalized to `2547...`), and Email actions.
+
+### Changed
+- **Home Navigation (`home_screen.dart`):** Replaced `UnitsTab` at tab index 2 with `MyCoursesTab` and renamed the bottom navigation destination from `Unit PDFs` to `My Courses`.
+
+
+## [v1.5.1-course-detail-pdfs] - 2026-12-21
+
+### Changed
+- **Course Detail PDF Integration (`home_screen.dart`, `my_courses_tab.dart`, `course_detail_screen.dart`):** Passed `_pdfs`, `_handleUploadPdf`, `_handleUpdateCheckpoint`, and `_handleAddAssignment` through `MyCoursesTab` into `CourseDetailScreen`.
+- **Nested Course Materials:** Embedded `PdfsTab` inside `CourseDetailScreen`, filtered by `course.courseCode`, restoring PDF uploads, "Where I Left Off" checkpoints, offline queueing, and study reminder creation directly inside each unit.
+
+
+## [v1.6-notifications-and-theme] - 2026-12-22
+
+### Added
+- **Urgency-Aware Notifications (`notification_service.dart`):** Added dual Android notification channels (`assignment_deadlines_channel` and high-priority `exam_alerts_channel`), automatic urgency-based lead times (1 day, 6 hrs, or 2 hrs before due), keyword detection for exams/CATs/midterms/finals, exact alarm permission requests, and test notification triggers.
+- **Collapsing Side Panel (`home_screen.dart`):** Added a Material 3 `Drawer` housing the student profile header, `Auto` / `Light` / `Dark` theme mode toggle, notification permission checks, task/exam test alert triggers, and a placeholder for upcoming hosted backend sync.
+- **Light & Dark Theme Pairing (`app_theme.dart`, `main.dart`):** Added Material 3 Light (violet/navy) and Dark (near-black/lavender) themes persisted via `SharedPreferences`.
+
+### Fixed
+- **Dark Mode Contrast (`today_summary_card.dart`, `my_courses_tab.dart`):** Replaced hardcoded light pastel backgrounds and dark text/icons with theme-aware colors so the Today summary card, General Class Rep cards, and course badges remain readable in Dark Mode.
+
+## [v2.0-offline-sqflite] - 2026-12-24
+### Added
+- Implemented `LocalDatabase` helper (`sqflite`) managing `courses`, `contacts`, `assignments`, `schedules`, and `unit_pdfs` locally on device.
+- Stored uploaded Unit PDFs locally in the app documents directory using `path_provider`.
+- Replaced `url_launcher` with `open_filex` (`OpenFilex.open`) in `pdfs_tab.dart` to open local PDF files reliably on Android.
+- Added dark-mode contrast fixes on the PDF unit subtitle and "Left off" checkpoint banner.
+
+### Changed
+- Converted `ApiService` into an offline-first service layer routing all CRUD operations to `LocalDatabase` with zero server or AI API dependencies.
+- Updated `UnitPdf.fromJson` to read `local_path` and `file_name` cleanly while keeping existing model fields intact.
+- Removed the AI `ChatTab` from `HomeScreen`.
+
+### Fixed
+- Resolved SQLite `CREATE TABLE` syntax issues, missing commas, and brace mismatches in `local_database.dart`.
+- Fixed `UnitPdf` class scoping and restored `Course`, `CourseContact`, and `ClassSchedule` fields (`venueType`, `venueDetail`, `entryType`) in `assignment.dart`.
+- Cleared all `flutter analyze` errors and warnings across the mobile project.

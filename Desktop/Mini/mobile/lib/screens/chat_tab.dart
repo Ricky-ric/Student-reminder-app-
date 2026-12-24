@@ -2,7 +2,7 @@
 // Purpose: Tab 2 UI providing a conversational interface with Gemini 2.5 Flash.
 //          Triggers automatic assignment refresh & alarm sync when sync_required is true.
 
-import 'package:flutter/material.dart';
+/*import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 
 class _ChatMessage {
@@ -201,4 +201,4 @@ class _ChatTabState extends State<ChatTab> {
       ],
     );
   }
-}
+}*/

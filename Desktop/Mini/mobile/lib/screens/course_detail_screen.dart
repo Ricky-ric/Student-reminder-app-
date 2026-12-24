@@ -13,7 +13,7 @@ import 'pdfs_tab.dart';
 class CourseDetailScreen extends StatefulWidget {
   final Course course;
   final ApiService apiService;
-final List<UnitPdf> pdfs;
+  final List<UnitPdf> pdfs;
   final Future<void> Function({
     required String courseCode,
     required String unitName,
@@ -117,7 +117,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 DropdownButtonFormField<String>(
-                  value: selectedRole,
+                  initialValue: selectedRole,
                   decoration: const InputDecoration(labelText: 'Role'),
                   items: const [
                     DropdownMenuItem(value: 'Lecturer', child: Text('Lecturer')),
@@ -223,9 +223,17 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
             style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
             onPressed: () async {
               Navigator.pop(ctx);
-              await widget.apiService.deleteContact(contact.id);
-              _changed = true;
-              await _loadContacts();
+              try {
+                await widget.apiService.deleteContact(contact.id);
+                _changed = true;
+                await _loadContacts();
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Failed to delete contact: $e')),
+                  );
+                }
+              }
             },
             child: const Text('Delete'),
           ),

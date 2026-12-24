@@ -135,7 +135,7 @@ class _ScheduleTabState extends State<ScheduleTab> {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  value: selectedDay,
+                  initialValue: selectedDay,
                   decoration: const InputDecoration(labelText: 'Day of Week'),
                   items: days
                       .map((d) => DropdownMenuItem(value: d, child: Text(d)))
@@ -182,7 +182,7 @@ class _ScheduleTabState extends State<ScheduleTab> {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  value: selectedVenueType,
+                  initialValue: selectedVenueType,
                   decoration: InputDecoration(
                     labelText: isExam ? 'Exam Mode' : 'Venue Mode',
                   ),

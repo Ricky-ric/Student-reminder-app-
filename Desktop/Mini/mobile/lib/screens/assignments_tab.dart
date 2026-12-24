@@ -233,7 +233,7 @@ final Future<void> Function(int id) onDelete;
                   return;
                 }
                 Navigator.pop(ctx);
-                  await onEdit!(
+                  await onEdit(
                     id: item.id,
                     courseCode: courseController.text.trim(),
                     title: titleController.text.trim(),
@@ -265,7 +265,7 @@ final Future<void> Function(int id) onDelete;
             style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
             onPressed: () async {
               Navigator.pop(ctx);
-                await onDelete!(item.id);
+                await onDelete(item.id);
             },
             child: const Text('Delete'),
           ),
