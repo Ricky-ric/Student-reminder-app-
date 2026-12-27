@@ -1,1 +1,10 @@
+# Environment variables & API keys
+.env
+.env.*
+backend/.env
+*.env
 
+# Local SQLite databases (optional, if any test DBs appear in root/backend)
+*.db
+*.sqlite
+*.sqlite3
